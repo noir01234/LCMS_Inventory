@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Overdue Report - LCMS{% endblock %}
+{% block page_title %}Overdue Books{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Total Overdue</div>
+        <div class="h4 fw-bold mb-0">{{ stats.total_overdue }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Total Fine (₱)</div>
+        <div class="h4 fw-bold mb-0">₱{{ '%.2f'|format(stats.total_fine_amount) }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Affected Students</div>
+        <div class="h4 fw-bold mb-0">{{ stats.total_students }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="fas fa-clock me-2"></i>Current Overdue Transactions</div>
+  <div class="card-body p-0">
+    {% if overdue_transactions %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Trans #</th>
+            <th>Student</th>
+            <th>Book</th>
+            <th>Due</th>
+            <th>Days Overdue</th>
+            <th class="text-end">Fine</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in overdue_transactions %}
+          <tr>
+            <td>#{{ t.trans_id }}</td>
+            <td>{{ t.student_id }}</td>
+            <td>{{ t.book_id }}</td>
+            <td>{{ t.due_date.strftime('%b %d, %Y') }}</td>
+            <td>{{ t.days_overdue }}</td>
+            <td class="text-end">₱{{ '%.2f'|format(t.calculate_fine()) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">
+      <i class="fas fa-check-circle me-2"></i>No current overdue transactions.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="fas fa-user me-2"></i>Overdue by Student</div>
+  <div class="card-body p-0">
+    {% if student_overdues %}
+    <div class="table-responsive">
+      <table class="table table-striped mb-0">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Books</th>
+            <th class="text-end">Total Fine</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sid, data in student_overdues.items() %}
+          <tr>
+            <td>{{ data.student.name if data.student else sid }}</td>
+            <td>
+              <ul class="mb-0">
+                {% for b in data.books %}
+                <li>{{ b.book_id }} • Due {{ b.due_date.strftime('%b %d') }} ({{ b.days_overdue }}d)</li>
+                {% endfor %}
+              </ul>
+            </td>
+            <td class="text-end">₱{{ '%.2f'|format(data.total_fine) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">
+      <i class="fas fa-check-circle me-2"></i>No students with overdue books.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mt-4">
+  <a href="{{ url_for('reports.dashboard') }}" class="btn btn-outline-primary">
+    <i class="fas fa-arrow-left me-2"></i>Back to Reports
+  </a>
+</div>
+{% endblock %}

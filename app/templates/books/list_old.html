@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+
+{% block title %}Books - LCMS{% endblock %}
+{% block page_title %}Book Management{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2 text-dark fw-bold">
+                    <i class="fas fa-book me-2 text-primary"></i>
+                    Book Collection
+                </h1>
+                <p class="text-muted mb-0">Manage your library's book inventory</p>
+            </div>
+            {% if current_user.is_admin() %}
+            <div>
+                <a href="{{ url_for('books.add_book') }}" class="btn btn-primary">
+                    <i class="fas fa-plus-circle me-2"></i>Add New Book
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label fw-medium">Search Books</label>
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control" 
+                           name="search" 
+                           value="{{ search }}" 
+                           placeholder="Title, author, or ISBN...">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-medium">Category</label>
+                <select class="form-select" name="category">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category.category_id }}" 
+                            {% if selected_category == category.category_id %}selected{% endif %}>
+                        {{ category.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-medium">Availability</label>
+                <select class="form-select" name="availability">
+                    <option value="">All Books</option>
+                    <option value="available">Available Only</option>
+                    <option value="borrowed">Currently Borrowed</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-medium">&nbsp;</label>
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Books Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Books List
+        </h5>
+        <small class="text-muted">
+            Showing {{ books.items|length }} of {{ books.total }} books
+        </small>
+    </div>
+    <div class="card-body p-0">
+        {% if books.items %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Book Details</th>
+                        <th>Category</th>
+                        <th>Availability</th>
+                        <th>Status</th>
+                        {% if current_user.is_admin() %}
+                        <th>Actions</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for book in books.items %}
+                    <tr class="book-row">
+                        <td>
+                            <div class="d-flex align-items-start">
+                                <div class="book-icon me-3">
+                                    <i class="fas fa-book text-primary"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold text-dark mb-1">{{ book.title }}</div>
+                                    <div class="text-muted small mb-1">by {{ book.author }}</div>
+                                    <div class="d-flex gap-2">
+                                        <span class="badge bg-light text-dark">{{ book.book_id }}</span>
+                                        {% if book.isbn %}
+                                        <span class="badge bg-light text-muted">ISBN: {{ book.isbn }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-info bg-opacity-10 text-info border border-info">
+                                {{ book.category.name }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="availability-indicator me-2 
+                                    {% if book.available_copies > 0 %}bg-success{% else %}bg-danger{% endif %}">
+                                </div>
+                                <div>
+                                    <div class="fw-medium">{{ book.available_copies }}/{{ book.quantity }} Available</div>
+                                    <small class="text-muted">{{ book.borrowed_copies }} borrowed</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if book.is_available %}
+                                <span class="badge bg-success">Available</span>
+                            {% else %}
+                                <span class="badge bg-warning">All Borrowed</span>
+                            {% endif %}
+                        </td>
+                        {% if current_user.is_admin() %}
+                        <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{{ url_for('books.edit_book', book_id=book.book_id) }}" 
+                                   class="btn btn-outline-primary" 
+                                   data-bs-toggle="tooltip" 
+                                   title="Edit Book">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <button type="button" 
+                                        class="btn btn-outline-danger delete-book" 
+                                        data-book-id="{{ book.book_id }}"
+                                        data-book-title="{{ book.title }}"
+                                        data-bs-toggle="tooltip" 
+                                        title="Delete Book">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-book-open fa-4x text-muted mb-4"></i>
+            <h5 class="text-muted">No books found</h5>
+            <p class="text-muted mb-4">
+                {% if search or selected_category %}
+                No books match your current filters. Try adjusting your search criteria.
+                {% else %}
+                Your library collection is empty. Start by adding some books.
+                {% endif %}
+            </p>
+            {% if current_user.is_admin() %}
+            <a href="{{ url_for('books.add_book') }}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-2"></i>Add First Book
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if books.pages > 1 %}
+<nav aria-label="Books pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if books.has_prev %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('books.list_books', page=books.prev_num, search=search, category=selected_category) }}">
+                <i class="fas fa-chevron-left"></i> Previous
+            </a>
+        </li>
+        {% endif %}
+        
+        {% for page_num in books.iter_pages() %}
+            {% if page_num %}
+                {% if page_num != books.page %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('books.list_books', page=page_num, search=search, category=selected_category) }}">
+                        {{ page_num }}
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item active">
+                    <span class="page-link">{{ page_num }}</span>
+                </li>
+                {% endif %}
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">…</span>
+            </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if books.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('books.list_books', page=books.next_num, search=search, category=selected_category) }}">
+                Next <i class="fas fa-chevron-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+<style>
+.book-icon {
+    width: 40px;
+    height: 40px;
+    background: rgba(37, 99, 235, 0.1);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+}
+
+.availability-indicator {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.book-row {
+    transition: all 0.2s ease;
+}
+
+.book-row:hover {
+    background-color: rgba(37, 99, 235, 0.02);
+}
+
+.btn-group-sm .btn {
+    padding: 0.25rem 0.5rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+
+    // Handle delete book
+    document.querySelectorAll('.delete-book').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const bookId = this.dataset.bookId;
+            const bookTitle = this.dataset.bookTitle;
+            
+            if (confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis action cannot be undone.`)) {
+                fetch(`{{ url_for('books.delete_book', book_id='') }}${bookId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token() }}'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('An error occurred while deleting the book.');
+                });
+            }
+        });
+    });
+
+    // Auto-submit form on filter change
+    document.querySelectorAll('select[name="category"], select[name="availability"]').forEach(function(select) {
+        select.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    });
+});
+</script>
+{% endblock %}

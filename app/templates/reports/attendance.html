@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Report - LCMS{% endblock %}
+{% block page_title %}Attendance Report{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-clipboard-check me-2 text-primary"></i>
+        Monthly Attendance Overview
+      </h1>
+      <p class="text-muted mb-0">See monthly totals and the top students by visits</p>
+    </div>
+    <form method="get" class="d-flex align-items-end gap-3">
+      <div>
+        <label class="form-label fw-medium mb-1">Month</label>
+        <input type="month" class="form-control" name="month" value="{{ month }}" />
+      </div>
+      <div>
+        <label class="form-label fw-medium mb-1">Top N</label>
+        <select class="form-select" name="top">
+          {% for n in [1,3,5,10] %}
+          <option value="{{ n }}" {% if top == n %}selected{% endif %}>Top {{ n }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="align-self-end">
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-filter me-2"></i>Apply
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Total Attendance</div>
+            <div class="h4 fw-bold mb-0">{{ kpis.total_attendance }}</div>
+          </div>
+          <div class="stats-icon primary"><i class="fas fa-users"></i></div>
+        </div>
+        <div class="text-muted small mt-2">{{ start_date.strftime('%b %d') }} – {{ end_date.strftime('%b %d, %Y') }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Unique Students</div>
+            <div class="h4 fw-bold mb-0">{{ kpis.unique_students }}</div>
+          </div>
+          <div class="stats-icon success"><i class="fas fa-user-check"></i></div>
+        </div>
+        <div class="text-muted small mt-2">Visited the library this month</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small">Attendance Sessions</div>
+            <div class="h4 fw-bold mb-0">{{ kpis.total_sessions }}</div>
+          </div>
+          <div class="stats-icon warning"><i class="fas fa-calendar-day"></i></div>
+        </div>
+        <div class="text-muted small mt-2">Held during the selected month</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <i class="fas fa-list me-2"></i>Daily Attendance (Table)
+      </div>
+      <div class="card-body">
+        {% if daily_series %}
+        <div class="table-responsive">
+          <table class="table table-striped mb-0">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th class="text-end">Count</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for d in daily_series %}
+              <tr>
+                <td>{{ d.date | replace('-', ' ') | datetimeformat('%Y %m %d') if false else d.date }}</td>
+                <td class="text-end">{{ d.count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-info-circle me-2"></i>No attendance recorded for this month.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <i class="fas fa-trophy me-2"></i>Top Students by Attendance (Monthly)
+      </div>
+      <div class="card-body">
+        {% if leaderboard %}
+        <div class="list-group list-group-flush">
+          {% for s in leaderboard %}
+          <div class="list-group-item d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center">
+              <div class="user-avatar-sm bg-primary text-white me-2" style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;">
+                {{ s.name[0].upper() if s.name }}
+              </div>
+              <div>
+                <div class="fw-semibold">{{ s.name }}</div>
+                <div class="text-muted small">{{ s.student_id }}{% if s.course %} • {{ s.course }}{% endif %}</div>
+              </div>
+            </div>
+            <span class="badge bg-secondary">{{ s.visits }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-user-graduate me-2"></i>No top students for this month yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header">
+    <i class="fas fa-calendar-check me-2"></i>Sessions This Month
+  </div>
+  <div class="card-body p-0">
+    {% if sessions %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Title</th>
+            <th class="text-end">Records</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sessions %}
+          <tr>
+            <td>{{ s.date.strftime('%b %d, %Y') }}</td>
+            <td>{{ s.title }}</td>
+            <td class="text-end">{{ s.attendance_records|length }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-4">
+      <i class="fas fa-info-circle me-2"></i>No sessions found for this month.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mt-4">
+  <a href="{{ url_for('reports.dashboard') }}" class="btn btn-outline-primary">
+    <i class="fas fa-arrow-left me-2"></i>Back to Reports
+  </a>
+</div>
+{% endblock %}

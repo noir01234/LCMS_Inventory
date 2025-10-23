@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Borrow Book - LCMS{% endblock %}
+{% block page_title %}Borrow Book{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h1 class="h3 mb-2 text-dark fw-bold"><i class="fas fa-plus-circle me-2 text-warning"></i>Borrow Book</h1>
+    <p class="text-muted mb-0">Use this form if JavaScript is disabled or for direct navigation.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form action="{{ url_for('transactions.borrow_book') }}" method="post">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="student_id" class="form-label">Student ID</label>
+          <input type="text" id="student_id" name="student_id" class="form-control" required />
+        </div>
+        <div class="col-md-4">
+          <label for="book_id" class="form-label">Book ID</label>
+          <input type="text" id="book_id" name="book_id" class="form-control" required />
+        </div>
+        <div class="col-md-4">
+          <label for="due_days" class="form-label">Due in (days)</label>
+          <input type="number" min="1" value="14" id="due_days" name="due_days" class="form-control" required />
+        </div>
+        <div class="col-12">
+          <label for="notes" class="form-label">Notes (optional)</label>
+          <textarea id="notes" name="notes" class="form-control" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-4">
+        <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-secondary me-2">Cancel</a>
+        <button type="submit" class="btn btn-warning">Borrow</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

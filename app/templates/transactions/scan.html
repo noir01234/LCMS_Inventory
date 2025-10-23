@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Scan Borrow - LCMS{% endblock %}
+{% block page_title %}Scan Borrow{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-barcode me-2 text-warning"></i>
+        Scan Borrowing
+      </h1>
+      <p class="text-muted mb-0">Fast, scanner-first flow with auto-focus and duplicate protection.</p>
+    </div>
+    <div class="align-self-end">
+      <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-outline-primary">
+        <i class="fas fa-table me-2"></i>View Transactions
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-qrcode me-2"></i>Scanner</div>
+      <div class="card-body">
+        <form id="scanForm" action="{{ url_for('transactions.scan_borrow') }}" method="post" class="row g-3">
+          <div class="col-lg-4">
+            <label class="form-label fw-medium">Borrower (Student ID)</label>
+            <input id="studentInput" name="student_id" class="form-control" placeholder="Scan student ID or type and press Enter" autocomplete="off" required />
+            <div class="form-text">Focus stays here after submit; use a USB scanner or enter key.</div>
+          </div>
+          <div class="col-lg-4">
+            <label class="form-label fw-medium">Scan Book ID</label>
+            <input id="bookScanInput" class="form-control" placeholder="Scan book ID and press Enter" autocomplete="off" />
+            <div class="form-text">Each scan adds to the list; duplicates ignored.</div>
+          </div>
+          <div class="col-lg-4">
+            <label class="form-label fw-medium">Due in (days)</label>
+            <input type="number" min="1" value="14" name="due_days" class="form-control" />
+          </div>
+          <div class="col-lg-6">
+            <label class="form-label fw-medium">Person in charge (Staff)</label>
+            <select class="form-select" name="staff_id" id="staffSelect" required>
+              <option value="" selected disabled>Select Staff</option>
+              {% for s in staff_list %}
+              <option value="{{ s.staff_id }}">{{ s.name }} ({{ s.position or 'Staff' }})</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Required for audit trail.</div>
+          </div>
+          <div class="col-lg-6">
+            <label class="form-label fw-medium">Admin (optional)</label>
+            <select class="form-select" name="admin_id" id="adminSelect">
+              <option value="">None</option>
+              {% for a in admin_list %}
+              <option value="{{ a.admin_id }}">{{ a.name }} (Admin)</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">If an admin is overseeing, it will be noted in the transaction.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-medium">Scanned Books</label>
+            <div class="table-responsive">
+              <table class="table table-striped mb-0" id="booksTable">
+                <thead>
+                  <tr>
+                    <th style="width: 160px;">Book ID</th>
+                    <th>Title (optional quick lookup)</th>
+                    <th class="text-end" style="width: 120px;">Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <input type="hidden" name="book_ids" id="bookIdsHidden" />
+          </div>
+          <div class="col-12">
+            <label class="form-label">Notes (optional)</label>
+            <textarea name="notes" id="notes" rows="2" class="form-control" placeholder="Any remarks..."></textarea>
+          </div>
+          <div class="col-12 d-flex justify-content-end gap-2">
+            <button type="button" id="clearBtn" class="btn btn-outline-secondary"><i class="fas fa-eraser me-2"></i>Clear</button>
+            <button type="submit" class="btn btn-warning"><i class="fas fa-save me-2"></i>Submit</button>
+          </div>
+        </form>
+        <div id="alertBox" class="alert d-none mt-3" role="alert"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-list me-2"></i>Recent Transactions (Live)</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0" id="recentTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Student</th>
+                <th>Book</th>
+                <th>Staff</th>
+                <th>Borrowed</th>
+                <th>Due</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const studentInput = document.getElementById('studentInput');
+  const bookScanInput = document.getElementById('bookScanInput');
+  const booksTableBody = document.querySelector('#booksTable tbody');
+  const bookIdsHidden = document.getElementById('bookIdsHidden');
+  const scanForm = document.getElementById('scanForm');
+  const alertBox = document.getElementById('alertBox');
+  const clearBtn = document.getElementById('clearBtn');
+  const recentTableBody = document.querySelector('#recentTable tbody');
+
+  const books = new Map(); // book_id -> {id, title}
+
+  function showAlert(type, msg){
+    alertBox.className = 'alert alert-' + type;
+    alertBox.textContent = msg;
+    alertBox.classList.remove('d-none');
+    setTimeout(()=> alertBox.classList.add('d-none'), 3500);
+  }
+
+  function syncHidden(){
+    bookIdsHidden.value = Array.from(books.keys()).join(',');
+  }
+
+  // Simple beeps for UX feedback
+  function beep(freq=880, duration=120){
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      o.connect(g); g.connect(ctx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + (duration/1000));
+      setTimeout(()=>{ o.stop(); ctx.close(); }, duration+30);
+    } catch {}
+  }
+
+  function addBook(id){
+    const bid = String(id || '').trim();
+    if (!bid) return;
+    if (books.has(bid)) { showAlert('info', 'Duplicate scan ignored: ' + bid); beep(600,100); return; }
+    books.set(bid, { id: bid, title: '' });
+    const row = document.createElement('tr');
+    row.id = 'row_' + bid;
+    row.innerHTML = `
+      <td><code>${escapeHtml(bid)}</code></td>
+      <td class="small text-muted">(title will appear if fetched)</td>
+      <td class="text-end">
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove="${escapeHtml(bid)}"><i class="fas fa-times me-1"></i>Remove</button>
+      </td>
+    `;
+    booksTableBody.appendChild(row);
+    syncHidden();
+    beep(1200,120);
+  }
+
+  function removeBook(bid){
+    books.delete(bid);
+    const row = document.getElementById('row_' + bid);
+    if (row) row.remove();
+    syncHidden();
+  }
+
+  function escapeHtml(str){
+    return String(str || '').replace(/[&<>"]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));
+  }
+
+  // Keep focus on scan inputs
+  studentInput.addEventListener('keydown', (e)=>{
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      // Move focus to book scan after student is set
+      bookScanInput.focus();
+    }
+  });
+
+  bookScanInput.addEventListener('keydown', (e)=>{
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      addBook(bookScanInput.value);
+      bookScanInput.value = '';
+      bookScanInput.focus();
+    }
+  });
+
+  booksTableBody.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-remove]');
+    if (!btn) return;
+    removeBook(btn.dataset.remove);
+  });
+
+  clearBtn.addEventListener('click', ()=>{
+    books.clear();
+    booksTableBody.innerHTML = '';
+    syncHidden();
+    studentInput.value = '';
+    bookScanInput.value = '';
+    studentInput.focus();
+  });
+
+  scanForm.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    if (!studentInput.value.trim()) { showAlert('danger','Please scan a Student ID'); return; }
+    if (books.size === 0) { showAlert('warning','Scan at least one Book ID'); return; }
+
+    const formData = new FormData(scanForm);
+    try {
+      const resp = await fetch(scanForm.action, { method:'POST', body: formData, headers: { 'X-Requested-With':'XMLHttpRequest' }, credentials: 'include' });
+      const data = await resp.json();
+      if (!data.success){
+        showAlert('danger', data.message || 'Error processing');
+        console.warn(data.errors || []);
+        return;
+      }
+      showAlert('success', `Created ${data.created?.length || 0} transaction(s)`);
+      beep(1500,160);
+      // Reset books but keep borrower for next scan session
+      books.clear();
+      booksTableBody.innerHTML = '';
+      syncHidden();
+      bookScanInput.value = '';
+      bookScanInput.focus();
+
+      // Optimistically insert into recent table if server returned payload
+      try {
+        if (Array.isArray(data.created)){
+          data.created.forEach(t => insertRecent(t));
+        }
+      } catch {}
+    } catch(err){
+      showAlert('danger', err.message || 'Error');
+      beep(400,140);
+    }
+  });
+
+  // Initial focus
+  studentInput.focus();
+
+  // Socket: live updates to Recent table
+  if (window.io){
+    const socket = io({ withCredentials: true });
+    socket.emit('join_transactions');
+    socket.on('transaction_added', t => insertRecent(t));
+  }
+
+  function insertRecent(t){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="text-muted small">#${t.trans_id}</td>
+      <td><div class="fw-medium">${escapeHtml(t.student_name)}</div><small class="text-muted">${escapeHtml(t.student_id)}</small></td>
+      <td><div class="fw-medium">${escapeHtml(t.book_title)}</div><small class="text-muted">${escapeHtml(t.book_author)}</small></td>
+      <td><div class="fw-medium">${escapeHtml(t.staff_name)}</div><small class="text-muted">${escapeHtml(t.staff_id)}</small></td>
+      <td><span class="small text-muted">${t.borrow_date}</span></td>
+      <td><span class="small ${t.status==='Overdue'?'text-danger fw-semibold':'text-muted'}">${t.due_date}</span></td>
+      <td>${t.status==='Returned'?'<span class="badge bg-success">Returned</span>':(t.status==='Overdue'?'<span class="badge bg-danger">Overdue</span>':'<span class="badge bg-warning text-dark">Borrowed</span>')}</td>
+    `;
+    recentTableBody.insertAdjacentElement('afterbegin', tr);
+  }
+})();
+</script>
+{% endblock %}

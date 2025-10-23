@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Library Management System{% endblock %}</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* ACLC College of Butuan Theme */
+            --primary-color: #002060;   /* Deep Blue */
+            --primary-dark: #001640;    /* Darker Deep Blue */
+            --secondary-color: #64748b; /* Neutral secondary (keep subtle) */
+            --success-color: #10b981;   /* Keep success green */
+            --danger-color: #C00000;    /* ACLC Red Accent */
+            --warning-color: #f59e0b;
+            --info-color: #3b82f6;
+            --dark-color: #1e293b;
+            --light-color: #E6E6E6;     /* Light backgrounds */
+            --sidebar-bg: #001a47;      /* Darker blue for sidebar */
+            --sidebar-text: #cbd5e1;
+            --content-bg: #E6E6E6;      /* Page background */
+            --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --topbar-height: 78px;      /* Fine-tuned total navbar height incl. border */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--content-bg);
+            color: var(--dark-color);
+            line-height: 1.6;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 260px;
+            height: 100vh;
+            background: linear-gradient(180deg, var(--sidebar-bg) 0%, #00123a 100%);
+            color: var(--sidebar-text);
+            overflow-y: auto;
+            box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+            text-align: center;
+        }
+
+        .sidebar-header h4 {
+            color: #ffffff;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-header small {
+            color: var(--sidebar-text);
+            opacity: 0.8;
+        }
+
+        .sidebar-menu {
+            padding: 0 0 1rem 0; /* remove top padding so first item aligns with header line */
+        }
+
+        .nav-item {
+            margin: 0; /* avoid vertical gaps that misalign with header border */
+        }
+
+        .nav-link {
+            color: var(--sidebar-text);
+            padding: 0.75rem 1.5rem;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s ease;
+            border-radius: 0;
+        }
+
+        .nav-link i {
+            width: 20px;
+            margin-right: 0.75rem;
+            font-size: 1rem;
+        }
+
+        .nav-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            transform: none; /* keep links level, no lateral shift */
+        }
+
+        .nav-link.active {
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: #ffffff;
+            border-left: 4px solid #ffffff;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: 260px;
+            height: 100vh;
+            background-color: var(--content-bg);
+            width: calc(100vw - 260px);
+            max-width: calc(100vw - 260px);
+            overflow-x: hidden;
+            overflow-y: hidden;
+        }
+
+        .navbar {
+            background: var(--primary-color);
+            color: #ffffff;
+            /* Crisp bottom border to align with sidebar header line */
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 1rem 1.5rem; /* add vertical padding for taller bar */
+            /* Ensure total height (content + 1px border) equals --topbar-height */
+            min-height: calc(var(--topbar-height) - 1px);
+        }
+
+        .navbar .container-fluid { align-items: center; padding-left: 0; padding-right: 0; }
+
+        .navbar-brand {
+            font-weight: 600;
+            color: #ffffff;
+            font-size: 1.125rem; /* keep compact and aligned */
+            line-height: 1.1;
+            margin: 0;
+            padding: 0;
+        }
+
+        .content-wrapper {
+            padding: 1.5rem;
+            max-width: 100%;
+            overflow-x: hidden;
+            height: calc(100vh - var(--topbar-height));
+            overflow-y: auto;
+        }
+
+        /* Bootstrap row and col fixes for overflow */
+        .row {
+            margin-left: 0;
+            margin-right: 0;
+        }
+
+        .row > [class*="col-"] {
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+        }
+
+        /* Prevent any element from causing horizontal scroll */
+        * {
+            max-width: 100%;
+        }
+
+        /* Cards */
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            background: #ffffff;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: #ffffff;
+            border-radius: 12px 12px 0 0 !important;
+            border: none;
+            padding: 1.25rem 1.5rem;
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        /* Stats Cards */
+        .stats-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-left: 4px solid var(--primary-color);
+            transition: all 0.3s ease;
+        }
+
+        .stats-card:hover {
+            border-left-color: var(--success-color);
+            transform: translateY(-5px);
+        }
+
+        .stats-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #ffffff;
+            margin-bottom: 1rem;
+        }
+
+        .stats-icon.primary { background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); }
+        .stats-icon.success { background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%); }
+        .stats-icon.warning { background: linear-gradient(135deg, var(--warning-color) 0%, #d97706 100%); }
+        .stats-icon.danger { background: linear-gradient(135deg, var(--danger-color) 0%, #dc2626 100%); }
+
+        /* Buttons */
+        .btn {
+            border-radius: 8px;
+            font-weight: 500;
+            padding: 0.625rem 1.25rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, #1e40af 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 32, 96, 0.35);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%);
+            border: none;
+        }
+
+        .btn-success:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-outline-primary {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-outline-primary:hover {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            transform: translateY(-1px);
+        }
+
+        /* Navbar-specific button and text overrides for dark background */
+        .navbar .btn-outline-primary {
+            color: #ffffff;
+            border-color: #ffffff;
+        }
+
+        .navbar .btn-outline-primary:hover {
+            background: #ffffff;
+            color: var(--primary-color);
+            border-color: #ffffff;
+        }
+
+        .navbar .btn-outline-secondary {
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.7);
+        }
+
+        .navbar .btn-outline-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #ffffff;
+            color: #ffffff;
+        }
+
+        .navbar .text-muted {
+            color: rgba(255, 255, 255, 0.85) !important;
+        }
+
+        /* Adjust navbar buttons for taller height */
+        .navbar .btn,
+        .navbar .dropdown-toggle {
+            padding: 0.5rem 1rem;
+            font-size: 1rem;
+            line-height: 1.3;
+        }
+
+        /* Accent red button to match ACLC palette */
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger-color) 0%, #8A0000 100%);
+            border: none;
+        }
+
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #8A0000 0%, #6E0000 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(192, 0, 0, 0.35);
+        }
+
+        /* Tables */
+        .table {
+            background: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+        }
+
+        .table th {
+            background: var(--light-color);
+            color: var(--dark-color);
+            font-weight: 600;
+            border: none;
+            padding: 1rem;
+        }
+
+        .table td {
+            padding: 1rem;
+            border-color: #e2e8f0;
+            vertical-align: middle;
+        }
+
+        .table-striped tbody tr:nth-of-type(odd) {
+            background-color: rgba(248, 250, 252, 0.5);
+        }
+
+        /* Forms */
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            padding: 0.75rem 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.1);
+        }
+
+        /* Alerts */
+        .alert {
+            border-radius: 8px;
+            border: none;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            color: #065f46;
+        }
+
+        .alert-danger {
+            background: linear-gradient(135deg, #fde2e2 0%, #f8c9c9 100%);
+            color: #7a0c0c;
+        }
+
+        .alert-info {
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            color: #1e40af;
+        }
+
+        /* Pagination */
+        .pagination .page-link {
+            color: var(--primary-color);
+            border-color: #e2e8f0;
+            border-radius: 6px;
+            margin: 0 2px;
+        }
+
+        .pagination .page-link:hover {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #ffffff;
+        }
+
+        .pagination .page-item.active .page-link {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        /* Badges */
+        .badge {
+            font-weight: 500;
+            padding: 0.5rem 0.75rem;
+            border-radius: 6px;
+        }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .content-wrapper {
+                padding: 1rem;
+            }
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #ffffff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* User Info */
+        .user-info {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: auto;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-weight: 600;
+            margin-right: 0.75rem;
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body data-is-admin="{{ 'true' if current_user.is_authenticated and current_user.is_admin() else 'false' }}">
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h4><i class="fas fa-book-open"></i> LCMS</h4>
+        </div>
+        
+        <div class="sidebar-menu">
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" 
+                       href="{{ url_for('dashboard.dashboard') }}">
+                        <i class="fas fa-tachometer-alt"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'books' in request.endpoint %}active{% endif %}" 
+                       href="{{ url_for('books.list_books') }}">
+                        <i class="fas fa-book"></i>
+                        Books
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'students' in request.endpoint %}active{% endif %}" 
+                       href="{{ url_for('students.list_students') }}">
+                        <i class="fas fa-user-graduate"></i>
+                        Students
+                    </a>
+                </li>
+                 {% if current_user.is_admin() %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'staff' in request.endpoint %}active{% endif %}"
+                       href="{{ url_for('staff.list_staff') }}">
+                        <i class="fas fa-users-cog"></i>
+                        Staff
+                    </a>
+                </li>
+                {% endif %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'transactions' in request.endpoint %}active{% endif %}" 
+                       href="{{ url_for('transactions.list_transactions') }}">
+                        <i class="fas fa-exchange-alt"></i>
+                        Transactions
+                    </a>
+                </li>
+    
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'attendance' in request.endpoint %}active{% endif %}"
+                       href="{{ url_for('attendance.list_sessions') }}">
+                        <i class="fas fa-clipboard-check"></i>
+                        Attendance Session
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'reports' in request.endpoint %}active{% endif %}" 
+                       href="{{ url_for('reports.dashboard') }}">
+                        <i class="fas fa-chart-bar"></i>
+                        Reports
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="user-info">
+            <div class="d-flex align-items-center mb-3">
+                <div class="user-avatar">
+                    {{ current_user.name[0].upper() if current_user.is_authenticated }}
+                </div>
+                <div>
+                    <div class="text-white fw-semibold">
+                        {{ current_user.name if current_user.is_authenticated }}
+                    </div>
+                    <small class="text-muted">
+                        Administrator
+                    </small>
+                </div>
+            </div>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-light btn-sm w-100">
+                <i class="fas fa-sign-out-alt me-1"></i> Logout
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Top Navigation -->
+        <nav class="navbar navbar-expand-lg">
+            <div class="container-fluid">
+                <button class="btn btn-outline-secondary d-md-none me-3" type="button" id="sidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                
+                <span class="navbar-brand mb-0 h1">
+                    {% block page_title %}Library Management System{% endblock %}
+                </span>
+                
+                <div class="ms-auto d-flex align-items-center">
+                    <span class="text-muted me-3">
+                        <i class="fas fa-calendar-alt me-1"></i>
+                        {{ current_date.strftime('%b %d, %Y') }}
+                    </span>
+                    <div class="dropdown">
+                        <button class="btn btn-outline-primary dropdown-toggle" type="button" 
+                                data-bs-toggle="dropdown">
+                            <i class="fas fa-user me-1"></i>
+                            {{ current_user.name if current_user.is_authenticated }}
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="#"><i class="fas fa-user me-2"></i>Profile</a></li>
+                            <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i>Settings</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Content Area -->
+        <div class="content-wrapper">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                                <i class="fas fa-{{ 'exclamation-circle' if category == 'error' else 'check-circle' if category == 'success' else 'info-circle' }} me-2"></i>
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <!-- Page Content -->
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Socket.IO JS -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    
+    <script>
+        // Sidebar toggle for mobile
+        document.getElementById('sidebarToggle')?.addEventListener('click', function() {
+            document.getElementById('sidebar').classList.toggle('show');
+        });
+
+        // Auto-hide flash messages
+        setTimeout(function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(function(alert) {
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            });
+        }, 5000);
+
+        // Add loading state to buttons
+        document.addEventListener('DOMContentLoaded', function() {
+            const buttons = document.querySelectorAll('.btn[type="submit"]');
+            buttons.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const originalText = this.innerHTML;
+                    this.innerHTML = '<span class="loading"></span> Processing...';
+                    this.disabled = true;
+                    
+                    // Re-enable after form submission or timeout
+                    setTimeout(() => {
+                        this.innerHTML = originalText;
+                        this.disabled = false;
+                    }, 3000);
+                });
+            });
+        });
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

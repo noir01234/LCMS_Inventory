@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - LCMS{% endblock %}
+{% block page_title %}Library Reports{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2 text-dark fw-bold">
+                    <i class="fas fa-chart-bar me-2 text-info"></i>
+                    Library Reports & Analytics
+                </h1>
+                <p class="text-muted mb-0">Generate comprehensive library reports</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-book me-2"></i>Book & Inventory Reports
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Generate reports about your book collection</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-primary" href="{{ url_for('reports.inventory_report') }}">
+                        <i class="fas fa-list me-2"></i>Inventory Overview
+                    </a>
+                    <a class="btn btn-outline-primary" href="{{ url_for('reports.popular_books') }}">
+                        <i class="fas fa-star me-2"></i>Popular Books
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-users me-2"></i>Student Reports
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Generate reports about registered students</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-success" href="{{ url_for('reports.student_activity') }}">
+                        <i class="fas fa-star me-2"></i>Student Activity (Borrowing)
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-warning text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-exchange-alt me-2"></i>Transaction & Attendance Reports
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Analyze borrowing and library attendance</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-warning" href="{{ url_for('reports.transaction_report') }}">
+                        <i class="fas fa-calendar me-2"></i>Monthly Borrowing Activity
+                    </a>
+                    <a class="btn btn-outline-warning" href="{{ url_for('reports.overdue_report') }}">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Overdue Books
+                    </a>
+                    <a class="btn btn-outline-warning" href="{{ url_for('reports.attendance_report') }}">
+                        <i class="fas fa-user-check me-2"></i>Attendance Leaderboard (Monthly)
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-download me-2"></i>Export Options
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Export data in various formats</p>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-info" disabled>
+                        <i class="fas fa-file-excel me-2"></i>Excel Spreadsheet
+                    </button>
+                    <button class="btn btn-outline-info" disabled>
+                        <i class="fas fa-file-pdf me-2"></i>PDF Report
+                    </button>
+                    <button class="btn btn-outline-info" disabled>
+                        <i class="fas fa-file-csv me-2"></i>CSV Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-body text-center py-4">
+        <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">Advanced Reporting System</h5>
+        <p class="text-muted mb-3">
+            The comprehensive reporting system is under development and will provide detailed analytics, 
+            customizable reports, and data visualization tools for better library management insights.
+        </p>
+        <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-primary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}

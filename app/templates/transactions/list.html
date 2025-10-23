@@ -1,0 +1,495 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions - LCMS{% endblock %}
+{% block page_title %}Library Transactions{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+        <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                                <h1 class="h3 mb-2 text-dark fw-bold">
+                                        <i class="fas fa-exchange-alt me-2 text-warning"></i>
+                                        Library Transactions
+                                </h1>
+                                <p class="text-muted mb-0">Manage book borrowing and returns</p>
+                        </div>
+                        <div>
+                                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#scanBorrowModal">
+                                        <i class="fas fa-barcode me-2"></i>Scan
+                                </button>
+                        </div>
+                </div>
+        </div>
+</div>
+
+<div class="card">
+        <div class="card-body">
+                <form id="filtersForm" class="row g-2 align-items-end mb-3">
+                        <div class="col-md-3">
+                                <label for="status" class="form-label">Status</label>
+                                <select id="status" name="status" class="form-select" onchange="this.form.submit()">
+                                        <option value="" {% if not status %}selected{% endif %}>All</option>
+                                        <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                                        <option value="returned" {% if status == 'returned' %}selected{% endif %}>Returned</option>
+                                        <option value="overdue" {% if status == 'overdue' %}selected{% endif %}>Overdue</option>
+                                </select>
+                        </div>
+                        <div class="col-md-5">
+                                <label for="search" class="form-label">Search</label>
+                                <input id="search" name="search" value="{{ search }}" class="form-control" placeholder="Search by student name/ID or book title/author" />
+                        </div>
+                        <div class="col-md-2">
+                                <button type="submit" class="btn btn-outline-primary w-100"><i class="fas fa-search me-2"></i>Apply</button>
+                        </div>
+                </form>
+
+                
+
+                <div class="table-responsive">
+                        <table class="table align-middle" id="transactionsTable">
+                                <thead>
+                                        <tr>
+                                                <th>ID</th>
+                                                <th>Student</th>
+                                                <th>Book</th>
+                                                <th>Staff</th>
+                                                <th>Borrowed</th>
+                                                <th>Due</th>
+                                                <th>Status</th>
+                                                <th>Fine</th>
+                                                <th class="text-end">Actions</th>
+                                        </tr>
+                                </thead>
+                                <tbody>
+                                        {% for t in transactions.items %}
+                                        <tr id="trans_row_{{ t.trans_id }}" data-trans-id="{{ t.trans_id }}">
+                                                <td class="text-muted small">#{{ t.trans_id }}</td>
+                                                <td>
+                                                        <div class="fw-medium">{{ t.student.name }}</div>
+                                                        <small class="text-muted">{{ t.student.student_id }}</small>
+                                                </td>
+                                                <td>
+                                                        <div class="fw-medium">{{ t.book.title }}</div>
+                                                        <small class="text-muted">{{ t.book.author }}</small>
+                                                </td>
+                                                <td>
+                                                        <div class="fw-medium">{{ t.staff.name if t.staff else '-' }}</div>
+                                                        <small class="text-muted">{{ t.staff_id }}</small>
+                                                </td>
+                                                <td><span class="small text-muted">{{ t.borrow_date.strftime('%Y-%m-%d %H:%M') }}</span></td>
+                                                <td>
+                                                        <span class="small {{ 'text-danger fw-semibold' if t.is_overdue and not t.is_returned else 'text-muted' }}">
+                                                                {{ t.due_date.strftime('%Y-%m-%d') }}
+                                                        </span>
+                                                </td>
+                                                <td>
+                                                        {% if t.is_returned %}
+                                                                <span class="badge bg-success">Returned</span>
+                                                        {% elif t.is_overdue %}
+                                                                <span class="badge bg-danger">Overdue</span>
+                                                        {% else %}
+                                                                <span class="badge bg-warning text-dark">Borrowed</span>
+                                                        {% endif %}
+                                                </td>
+                                                <td>
+                                                        {% if t.fine and t.fine > 0 %}
+                                                                <span class="text-danger">₱{{ '%.2f'|format(t.fine) }}</span>
+                                                        {% else %}
+                                                                <span class="text-muted">₱0.00</span>
+                                                        {% endif %}
+                                                </td>
+                                                <td class="text-end">
+                                                        {% if not t.is_returned %}
+                                                        <button class="btn btn-sm btn-outline-success btn-return" data-trans-id="{{ t.trans_id }}">
+                                                                <i class="fas fa-undo me-1"></i>Return
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-secondary btn-extend" data-trans-id="{{ t.trans_id }}">
+                                                                <i class="fas fa-clock me-1"></i>Extend
+                                                        </button>
+                                                        {% else %}
+                                                        <span class="text-muted small">Returned {{ t.return_date.strftime('%Y-%m-%d %H:%M') }}</span>
+                                                        {% endif %}
+                                                </td>
+                                        </tr>
+                                        {% else %}
+                                        <tr>
+                                                <td colspan="9" class="text-center text-muted py-4">No transactions found.</td>
+                                        </tr>
+                                        {% endfor %}
+                                </tbody>
+                        </table>
+                </div>
+
+                {% if transactions.pages > 1 %}
+                <nav aria-label="Transactions pagination" class="mt-3">
+                        <ul class="pagination justify-content-end mb-0">
+                                <li class="page-item {% if not transactions.has_prev %}disabled{% endif %}">
+                                        <a class="page-link" href="{{ url_for('transactions.list_transactions', page=transactions.prev_num, status=status, search=search) }}">Previous</a>
+                                </li>
+                                <li class="page-item disabled"><span class="page-link">Page {{ transactions.page }} of {{ transactions.pages }}</span></li>
+                                <li class="page-item {% if not transactions.has_next %}disabled{% endif %}">
+                                        <a class="page-link" href="{{ url_for('transactions.list_transactions', page=transactions.next_num, status=status, search=search) }}">Next</a>
+                                </li>
+                        </ul>
+                </nav>
+                {% endif %}
+        </div>
+        <!-- close .card -->
+        </div>
+<!-- Scan Borrow Modal moved outside card to avoid transform/overflow conflicts -->
+<div class="modal fade" id="scanBorrowModal" tabindex="-1" aria-labelledby="scanBorrowModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-bs-focus="false">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                        <div class="modal-header">
+                                <h5 class="modal-title" id="scanBorrowModalLabel"><i class="fas fa-barcode me-2 text-primary"></i>Scan Borrow</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                                <div class="row g-3">
+                                        <div class="col-12">
+                                                <label class="form-label fw-semibold">Step 1: Scan Student ID</label>
+                                                <input type="text" class="form-control" id="scanStudentInput" placeholder="Focus here and scan student barcode, then press Enter" autocomplete="off" />
+                                                <div class="form-text" id="studentInfoText"></div>
+                                        </div>
+                                        <div class="col-12">
+                                                <label class="form-label fw-semibold">Step 2: Scan ISBN</label>
+                                                <input type="text" class="form-control" id="scanBookInput" placeholder="Scan ISBN barcode(s). Press Enter after each scan" autocomplete="off" disabled />
+                                                <div class="mt-2" id="scannedBooksList"></div>
+                                        </div>
+
+                                        <div class="col-12 mt-2" id="configSection" style="display:none;">
+                                                <hr/>
+                                                <div class="row g-3">
+                                                        <div class="col-md-6">
+                                                                <label class="form-label">Staff In-Charge</label>
+                                                                <select id="staffSelect" class="form-select">
+                                                                        <option value="">Select staff</option>
+                                                                        {% for s in staff_list %}
+                                                                        <option value="{{ s.staff_id }}">{{ s.name }} ({{ s.staff_id }})</option>
+                                                                        {% endfor %}
+                                                                </select>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                                <label class="form-label">Admin (optional)</label>
+                                                                <select id="adminSelect" class="form-select">
+                                                                        <option value="">None</option>
+                                                                        {% for a in admin_list %}
+                                                                        <option value="{{ a.admin_id }}">{{ a.name }}</option>
+                                                                        {% endfor %}
+                                                                </select>
+                                                        </div>
+                                                        <div class="col-md-4">
+                                                                <label class="form-label">Due in (days)</label>
+                                                                <input type="number" min="1" step="1" value="14" id="dueDaysInput" class="form-control" />
+                                                        </div>
+                                                        <div class="col-md-8">
+                                                                <label class="form-label">Notes</label>
+                                                                <input type="text" id="notesInput" class="form-control" placeholder="Optional notes" />
+                                                        </div>
+                                                </div>
+                                        </div>
+                                </div>
+                        </div>
+                        <div class="modal-footer d-flex justify-content-between align-items-center">
+                                <div class="text-muted small" id="scanStatusText"></div>
+                                <div>
+                                        <button type="button" class="btn btn-outline-secondary" id="resetScanBtn"><i class="fas fa-rotate me-1"></i>Reset</button>
+                                        <button type="button" class="btn btn-primary" id="submitScanBtn" disabled><i class="fas fa-paper-plane me-1"></i>Submit</button>
+                                </div>
+                        </div>
+                </div>
+        </div>
+        <audio id="beepOk" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" preload="auto"></audio>
+        <audio id="beepErr" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const isAdmin = document.body.dataset.isAdmin === 'true';
+    const tableBody = document.querySelector('#transactionsTable tbody');
+        const RETURN_URL_BASE = "{{ url_for('transactions.return_book', trans_id=0)[:-1] }}"; // e.g., /transactions/return/
+        const EXTEND_URL_BASE = "{{ url_for('transactions.extend_due_date', trans_id=0)[:-1] }}"; // e.g., /transactions/extend/
+        const SCAN_URL = "{{ url_for('transactions.scan_borrow') }}";
+
+    // Socket.IO join and listeners
+    if (window.io) {
+        const socket = io({ withCredentials: true });
+        socket.emit('join_transactions');
+
+        socket.on('transaction_added', payload => {
+            insertOrReplaceRow(payload);
+        });
+        socket.on('transaction_returned', payload => {
+            insertOrReplaceRow(payload);
+        });
+        socket.on('transaction_extended', payload => {
+            insertOrReplaceRow(payload);
+        });
+    }
+
+    function rowHtml(t){
+        const statusBadge = t.status === 'Returned' ? '<span class="badge bg-success">Returned<\/span>' : (t.status === 'Overdue' ? '<span class="badge bg-danger">Overdue<\/span>' : '<span class="badge bg-warning text-dark">Borrowed<\/span>');
+        const dueClass = (t.status === 'Overdue' && t.return_date === null) ? 'text-danger fw-semibold' : 'text-muted';
+        const actions = (t.status !== 'Returned') ? `
+                <button class="btn btn-sm btn-outline-success btn-return" data-trans-id="${t.trans_id}"><i class="fas fa-undo me-1"><\/i>Return<\/button>
+                <button class="btn btn-sm btn-outline-secondary btn-extend" data-trans-id="${t.trans_id}"><i class="fas fa-clock me-1"><\/i>Extend<\/button>
+        ` : `<span class="text-muted small">Returned ${t.return_date || ''}<\/span>`;
+        const fine = (t.fine && t.fine > 0) ? `<span class="text-danger">₱${Number(t.fine).toFixed(2)}<\/span>` : '<span class="text-muted">₱0.00<\/span>';
+        return `
+            <tr id="trans_row_${t.trans_id}" data-trans-id="${t.trans_id}">
+                <td class="text-muted small">#${t.trans_id}<\/td>
+                <td><div class="fw-medium">${escapeHtml(t.student_name)}<\/div><small class="text-muted">${escapeHtml(t.student_id)}<\/small><\/td>
+                <td><div class="fw-medium">${escapeHtml(t.book_title)}<\/div><small class="text-muted">${escapeHtml(t.book_author)}<\/small><\/td>
+                <td><div class="fw-medium">${escapeHtml(t.staff_name)}<\/div><small class="text-muted">${escapeHtml(t.staff_id)}<\/small><\/td>
+                <td><span class="small text-muted">${t.borrow_date}<\/span><\/td>
+                <td><span class="small ${dueClass}">${t.due_date}<\/span><\/td>
+                <td>${statusBadge}<\/td>
+                <td>${fine}<\/td>
+                <td class="text-end">${actions}<\/td>
+            <\/tr>`;
+    }
+
+        function escapeHtml(str){
+                if(str === null || str === undefined) return '';
+                return String(str).replace(/[&<>"]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));
+        }
+
+    function insertOrReplaceRow(t){
+        const existing = document.getElementById(`trans_row_${t.trans_id}`);
+        if (existing){
+            existing.outerHTML = rowHtml(t);
+        } else {
+            tableBody.insertAdjacentHTML('afterbegin', rowHtml(t));
+        }
+    }
+
+                // In-page Scan Borrow modal flow
+                const scanModalEl = document.getElementById('scanBorrowModal');
+                const scanModal = scanModalEl ? new bootstrap.Modal(scanModalEl, { backdrop: 'static', keyboard: false, focus: false }) : null;
+                const scanStudentInput = document.getElementById('scanStudentInput');
+                const scanBookInput = document.getElementById('scanBookInput');
+                const studentInfoText = document.getElementById('studentInfoText');
+                const scannedBooksList = document.getElementById('scannedBooksList');
+                const configSection = document.getElementById('configSection');
+                const staffSelect = document.getElementById('staffSelect');
+                const adminSelect = document.getElementById('adminSelect');
+                const dueDaysInput = document.getElementById('dueDaysInput');
+                const notesInput = document.getElementById('notesInput');
+                const submitScanBtn = document.getElementById('submitScanBtn');
+                const resetScanBtn = document.getElementById('resetScanBtn');
+                const scanStatusText = document.getElementById('scanStatusText');
+                const beepOk = document.getElementById('beepOk');
+                const beepErr = document.getElementById('beepErr');
+
+                let scannedStudentId = '';
+                const scannedBooks = new Map(); // id -> count (if scanning multiples of same)
+
+                function resetScanState(){
+                        scannedStudentId = '';
+                        scannedBooks.clear();
+                        scannedBooksList.innerHTML = '';
+                        scanStudentInput.value = '';
+                        scanBookInput.value = '';
+                        scanBookInput.disabled = true;
+                        studentInfoText.textContent = '';
+                        configSection.style.display = 'none';
+                        submitScanBtn.disabled = true;
+                        scanStatusText.textContent = '';
+                                        if (staffSelect) staffSelect.selectedIndex = 0;
+                                        if (adminSelect) adminSelect.selectedIndex = 0;
+                        dueDaysInput.value = 14;
+                        notesInput.value = '';
+                }
+
+                function renderBooks(){
+                        if (scannedBooks.size === 0){
+                                scannedBooksList.innerHTML = '<span class="text-muted">No books scanned yet.<\/span>';
+                                submitScanBtn.disabled = true;
+                                configSection.style.display = 'none';
+                                return;
+                        }
+                        const items = [];
+                        scannedBooks.forEach((count, id) => {
+                                items.push(`<span class="badge bg-light text-dark border me-1 mb-1">${escapeHtml(id)}<button type="button" class="btn btn-sm btn-link text-danger ms-2 p-0 remove-book" data-id="${id}"><i class="fas fa-times"><\/i><\/button><\/span>`);
+                        });
+                        scannedBooksList.innerHTML = items.join(' ');
+                        configSection.style.display = '';
+                        submitScanBtn.disabled = !scannedStudentId || scannedBooks.size === 0;
+                }
+
+                function notify(msg, ok=true){
+                        scanStatusText.textContent = msg;
+                        scanStatusText.className = 'text-' + (ok ? 'success' : 'danger') + ' small';
+                        try {
+                                var snd = ok ? beepOk : beepErr;
+                                if (snd && typeof snd.play === 'function') snd.play();
+                        } catch(e){}
+                }
+
+                if (scanModalEl) {
+                        // Reset state just before opening
+                        scanModalEl.addEventListener('show.bs.modal', function () {
+                                resetScanState();
+                        });
+                        // Move focus only after fully shown to avoid focusing descendants while aria-hidden=true
+                        scanModalEl.addEventListener('shown.bs.modal', function () {
+                                if (scanStudentInput) scanStudentInput.focus();
+                        });
+                }
+
+                if (resetScanBtn) {
+                        resetScanBtn.addEventListener('click', function () {
+                                resetScanState();
+                                if (scanStudentInput) scanStudentInput.focus();
+                        });
+                }
+
+                if (scanStudentInput) scanStudentInput.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter'){
+                                e.preventDefault();
+                                const val = scanStudentInput.value.trim();
+                                if (!val){ notify('Please scan a valid student ID', false); return; }
+                                scannedStudentId = val;
+                                studentInfoText.textContent = `Student: ${val}`;
+                                notify('Student captured');
+                                scanBookInput.disabled = false;
+                                scanBookInput.focus();
+                        }
+                });
+
+                if (scanBookInput) scanBookInput.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter'){
+                                e.preventDefault();
+                                const val = scanBookInput.value.trim();
+                                if (!val){ notify('Scan a valid book ID', false); return; }
+                                if (!scannedBooks.has(val)){
+                                        scannedBooks.set(val, 1);
+                                } else {
+                                        // prevent duplicates by default; comment next line if allowing multiples
+                                        notify('Duplicate book ignored', false);
+                                        scanBookInput.value = '';
+                                        return;
+                                }
+                                scanBookInput.value = '';
+                                renderBooks();
+                                notify('Book added');
+                        }
+                });
+
+                if (scannedBooksList) scannedBooksList.addEventListener('click', (e) => {
+                        const btn = e.target.closest('.remove-book');
+                        if (!btn) return;
+                        const id = btn.dataset.id;
+                        if (scannedBooks.has(id)){
+                                scannedBooks.delete(id);
+                                renderBooks();
+                                notify('Book removed');
+                        }
+                });
+
+                if (submitScanBtn) submitScanBtn.addEventListener('click', async () => {
+                        if (!scannedStudentId || scannedBooks.size === 0){
+                                notify('Scan student and at least one book', false);
+                                return;
+                        }
+                        if (!staffSelect.value){
+                                notify('Please select a staff in-charge', false);
+                                staffSelect.focus();
+                                return;
+                        }
+                        const form = new FormData();
+                        form.append('student_id', scannedStudentId);
+                        // Send ISBNs to backend
+                        form.append('book_isbns', Array.from(scannedBooks.keys()).join(','));
+                        form.append('due_days', parseInt(dueDaysInput.value || '14', 10));
+                        form.append('staff_id', staffSelect.value);
+                        if (adminSelect.value) form.append('admin_id', adminSelect.value);
+                        if (notesInput.value) form.append('notes', notesInput.value);
+
+                        submitScanBtn.disabled = true;
+                        submitScanBtn.innerHTML = '<span class="loading"></span> Submitting...';
+                        try {
+                                const resp = await fetch(SCAN_URL, { method: 'POST', body: form, credentials: 'include', headers: {'X-Requested-With':'XMLHttpRequest'} });
+                                const data = await resp.json();
+                                if (!resp.ok || !data.success){
+                                        throw new Error(data.message || 'Failed to create transactions');
+                                }
+                                // Insert created transactions at top
+                                (data.created || []).forEach(t => insertOrReplaceRow(t));
+                                var createdCount = (data.created || []).length;
+                                notify('Created ' + createdCount + ' transaction(s)');
+                                // Close after a short delay. Move focus out before hiding to avoid aria-hidden focus trap warnings.
+                                setTimeout(() => {
+                                        const opener = document.querySelector('[data-bs-target="#scanBorrowModal"]');
+                                        if (opener && typeof opener.focus === 'function') {
+                                                opener.focus();
+                                        } else if (document && document.body && typeof document.body.focus === 'function') {
+                                                document.body.focus();
+                                        }
+                                        if (scanModal) scanModal.hide();
+                                }, 400);
+                        } catch(err){
+                                console.error(err);
+                                notify(err.message || 'Submit failed', false);
+                        } finally {
+                                submitScanBtn.disabled = false;
+                                submitScanBtn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Submit';
+                        }
+                });
+
+    // Delegated handlers for return and extend
+    tableBody.addEventListener('click', async (e) => {
+        const returnBtn = e.target.closest('.btn-return');
+        const extendBtn = e.target.closest('.btn-extend');
+                        if (returnBtn){
+            const id = returnBtn.dataset.transId;
+            try {
+                                        const resp = await fetch(RETURN_URL_BASE + id, {
+                    method: 'POST',
+                                                credentials: 'include',
+                                                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await resp.json();
+                if (!data.success) throw new Error(data.message || 'Return failed');
+                // Optimistic: mark returned locally; socket will replace row shortly
+                                const row = document.getElementById(`trans_row_${id}`);
+                if (row){
+                                        row.querySelector('td:nth-child(7)').innerHTML = '<span class="badge bg-success">Returned<\/span>';
+                                        row.querySelector('td:nth-child(9)').innerHTML = `<span class=\"text-muted small\">Returned just now<\/span>`;
+                }
+            } catch(err){
+                alert(err.message || 'Return failed');
+            }
+        }
+                        if (extendBtn){
+            const id = extendBtn.dataset.transId;
+            const days = prompt('Extend due date by how many days?', '7');
+            if (!days) return;
+            try {
+                const form = new FormData();
+                form.append('extend_days', parseInt(days, 10) || 7);
+                                        const resp = await fetch(EXTEND_URL_BASE + id, {
+                    method: 'POST',
+                    body: form,
+                                                credentials: 'include',
+                                                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await resp.json();
+                if (!data.success) throw new Error(data.message || 'Extend failed');
+                // optimistic update of due date
+                                const row = document.getElementById(`trans_row_${id}`);
+                if (row){
+                                        row.querySelector('td:nth-child(6) span').textContent = data.new_due_date;
+                                        row.querySelector('td:nth-child(6) span').classList.remove('text-danger','fw-semibold');
+                                        row.querySelector('td:nth-child(6) span').classList.add('text-muted');
+                }
+            } catch(err){
+                alert(err.message || 'Extend failed');
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

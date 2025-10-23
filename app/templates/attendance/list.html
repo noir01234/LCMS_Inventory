@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}Library Attendance - LCMS{% endblock %}
+{% block page_title %}Attendance Sessions{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h1 class="h3 mb-2 fw-bold text-dark">
+          <i class="fas fa-clipboard-check me-2 text-primary"></i>
+          Attendance Tracker
+        </h1>
+        <p class="text-muted mb-0">Create and manage attendance sessions</p>
+      </div>
+      <div class="d-flex gap-2">
+        {% if current_user.is_admin() %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSessionModal">
+          <i class="fas fa-plus-circle me-2"></i>Add Session
+        </button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+  <div class="card-body">
+    <form class="row g-3" id="attendanceFilterForm">
+      <div class="col-md-6">
+        <label class="form-label fw-medium">Search</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="fas fa-search"></i></span>
+          <input type="text" class="form-control" name="search" placeholder="Name or Student ID" value="{{ search or '' }}">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-medium">Date</label>
+  <input type="date" class="form-control" name="date" value="{{ selected_date or '' }}">
+      </div>
+      <div class="col-md-2 d-grid align-self-end">
+        <button type="submit" class="btn btn-outline-primary">
+          <i class="fas fa-filter me-1"></i>Filter
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Sessions Table -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0"><i class="fas fa-list me-2"></i>Attendance Sessions</h5>
+    <small class="text-muted">Showing <span id="attCount">{{ sessions|length if sessions is defined else 0 }}</span> session(s)</small>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Title</th>
+            <th>Date</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if sessions and sessions|length > 0 %}
+            {% for s in sessions %}
+            <tr id="session_row_{{ s.id }}" data-id="{{ s.id }}">
+              <td>
+                <a href="{{ url_for('attendance.view_session', session_id=s.id) }}" class="text-decoration-none fw-semibold">
+                  {{ s.title }}
+                </a>
+              </td>
+              <td>{{ s.date.strftime('%b %d, %Y') }}</td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm" role="group">
+                  <button class="btn btn-outline-secondary edit-session" data-id="{{ s.id }}" data-title="{{ s.title }}" data-date="{{ s.date.isoformat() }}">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  <button class="btn btn-outline-danger delete-session" data-id="{{ s.id }}">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                  <a class="btn btn-outline-dark" href="{{ url_for('attendance.kiosk', session_id=s.id) }}" target="_blank" rel="noopener" title="Open Kiosk">
+                    <i class="fas fa-tv"></i>
+                  </a>
+                  <a class="btn btn-primary" href="{{ url_for('attendance.view_session', session_id=s.id) }}">
+                    <i class="fas fa-arrow-right"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="3" class="text-center text-muted py-5">
+                <i class="fas fa-clipboard-list fa-2x mb-2"></i>
+                <div>No attendance sessions yet</div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+  <!-- Add Session Modal (placed within content block so it's in DOM) -->
+  <div class="modal fade" id="addSessionModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="addSessionModalLabel">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title" id="addSessionModalLabel">
+            <i class="fas fa-calendar-plus me-2"></i>Add Attendance Session
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="addSessionForm" action="{{ url_for('attendance.create_session') }}" method="post" aria-describedby="addSessionError">
+          <div class="modal-body">
+            <div id="addSessionError" class="alert alert-danger d-none" role="alert"></div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="add_session_date" class="form-label fw-medium">Date *</label>
+                <input type="date" class="form-control" id="add_session_date" name="date" value="{{ selected_date or '' }}" required>
+              </div>
+              <div class="col-md-6">
+                <label for="add_session_title" class="form-label fw-medium">Title</label>
+                <input type="text" class="form-control" id="add_session_title" name="title" placeholder="e.g., Library Event">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+              <i class="fas fa-times me-2"></i>Cancel
+            </button>
+            <button type="button" id="addSessionSubmit" class="btn btn-primary">
+              <i class="fas fa-save me-2"></i>Create Session
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+  {% block extra_js %}
+<script>
+function initAttendancePage() {
+  console.info('[ATTENDANCE] Init');
+  const CREATE_URL = "{{ url_for('attendance.create_session') }}";
+  const EDIT_URL = (id) => "{{ url_for('attendance.edit_session', session_id=0) }}".replace('/0/', `/${id}/`);
+  const DELETE_URL = (id) => "{{ url_for('attendance.delete_session', session_id=0) }}".replace('/0/', `/${id}/`);
+  const SESSION_URL_TEMPLATE = "{{ url_for('attendance.view_session', session_id=0) }}";
+  const KIOSK_URL_TEMPLATE = "{{ url_for('attendance.kiosk', session_id=0) }}";
+
+  // Socket.IO join and realtime handlers (copy style from Books)
+  try {
+    const socket = io();
+    socket.emit('join_attendance');
+    socket.on('attendance_session_added', function(data) {
+      console.log('[ATTENDANCE][SOCKET] session_added', data);
+      insertOrUpdateRow(data);
+    });
+    socket.on('attendance_session_updated', function(data) {
+      console.log('[ATTENDANCE][SOCKET] session_updated', data);
+      insertOrUpdateRow(data);
+    });
+    socket.on('attendance_session_deleted', function(data) {
+      console.log('[ATTENDANCE][SOCKET] session_deleted', data);
+      removeSessionRow(data.id);
+    });
+  } catch (e) {
+    console.warn('[ATTENDANCE] Socket.IO not available or failed to connect:', e);
+  }
+
+  function renderRowHTML(s) {
+    const viewUrl = SESSION_URL_TEMPLATE.replace('/0', `/${s.id}`);
+    const d = new Date(s.date);
+    const dateText = d.toLocaleDateString(undefined, { month: 'short', day: '2-digit', year: 'numeric' });
+    const kioskUrl = KIOSK_URL_TEMPLATE.replace('/0', `/${s.id}`);
+    return `
+      <tr id="session_row_${s.id}" data-id="${s.id}">
+        <td>
+          <a href="${viewUrl}" class="text-decoration-none fw-semibold">${s.title}</a>
+        </td>
+        <td>${dateText}</td>
+        <td class="text-end">
+          <div class="btn-group btn-group-sm" role="group">
+            <button class="btn btn-outline-secondary edit-session" data-id="${s.id}" data-title="${s.title}" data-date="${s.date}">
+              <i class="fas fa-edit"></i>
+            </button>
+            <button class="btn btn-outline-danger delete-session" data-id="${s.id}">
+              <i class="fas fa-trash"></i>
+            </button>
+            <a class="btn btn-outline-dark" href="${kioskUrl}" target="_blank" rel="noopener" title="Open Kiosk">
+              <i class="fas fa-tv"></i>
+            </a>
+            <a class="btn btn-primary" href="${viewUrl}">
+              <i class="fas fa-arrow-right"></i>
+            </a>
+          </div>
+        </td>
+      </tr>`;
+  }
+
+  function insertOrUpdateRow(s) {
+    const tbody = document.querySelector('table tbody');
+    if (!tbody) return;
+    const existing = tbody.querySelector(`#session_row_${s.id}`);
+    const temp = document.createElement('tbody');
+    temp.innerHTML = renderRowHTML(s).trim();
+    const fresh = temp.firstElementChild;
+    if (existing) {
+      existing.replaceWith(fresh);
+    } else {
+      const emptyRow = tbody.querySelector('td[colspan]');
+      if (emptyRow) emptyRow.closest('tr').remove();
+      tbody.prepend(fresh);
+      const c = document.getElementById('attCount');
+      if (c) c.textContent = String(parseInt(c.textContent || '0') + 1);
+    }
+  }
+
+  function removeSessionRow(id) {
+    const tbody = document.querySelector('table tbody');
+    if (!tbody) return;
+    const row = document.getElementById(`session_row_${id}`);
+    if (row) {
+      row.remove();
+      const c = document.getElementById('attCount');
+      if (c) c.textContent = String(Math.max(0, parseInt(c.textContent || '0') - 1));
+    }
+  }
+
+  // Add Session Modal handlers (copied pattern from Books add)
+  const addFormEl = document.getElementById('addSessionForm');
+  function handleAddSubmit(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const submitBtn = document.getElementById('addSessionSubmit');
+    if (submitBtn) submitBtn.disabled = true;
+    const fd = new FormData();
+    fd.append('date', document.getElementById('add_session_date').value);
+    fd.append('title', document.getElementById('add_session_title').value);
+    fetch(CREATE_URL, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: fd
+    })
+    .then(res => {
+      if (res.redirected) { window.location.href = res.url; return null; }
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) return null;
+      return res.json();
+    })
+    .then(data => {
+      const err = document.getElementById('addSessionError');
+      if (!data) {
+        if (err) { err.textContent = 'Unexpected response from server.'; err.classList.remove('d-none'); }
+        return;
+      }
+      if (data.success && data.session) {
+        insertOrUpdateRow(data.session);
+        if (addFormEl) addFormEl.reset();
+        safeHideModal('addSessionModal');
+      } else {
+        if (err) { err.textContent = data.message || 'Unable to create session'; err.classList.remove('d-none'); }
+        else alert(data.message || 'Unable to create session');
+      }
+    })
+    .catch(err => {
+      const el = document.getElementById('addSessionError');
+      if (el) { el.textContent = 'Network error. Please try again.'; el.classList.remove('d-none'); }
+    })
+    .finally(() => { if (submitBtn) submitBtn.disabled = false; });
+  }
+
+  // Utility from Books: safeHideModal
+  function safeHideModal(modalId) {
+    const modalEl = document.getElementById(modalId);
+    if (!modalEl) return;
+    const active = document.activeElement;
+    if (active && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
+    let instance = bootstrap.Modal.getInstance(modalEl);
+    if (!instance) instance = new bootstrap.Modal(modalEl);
+    setTimeout(() => instance.hide(), 0);
+  }
+
+  if (addFormEl) {
+    addFormEl.addEventListener('submit', handleAddSubmit);
+    const addBtn = document.getElementById('addSessionSubmit');
+    if (addBtn) addBtn.addEventListener('click', function(){ addFormEl.dispatchEvent(new Event('submit', { cancelable: true })); });
+    const addModalEl = document.getElementById('addSessionModal');
+    if (addModalEl) {
+      addModalEl.addEventListener('show.bs.modal', () => { const e = document.getElementById('addSessionError'); if (e) e.classList.add('d-none'); addFormEl.reset(); });
+      addModalEl.addEventListener('hidden.bs.modal', () => { const e = document.getElementById('addSessionError'); if (e) e.classList.add('d-none'); addFormEl.reset(); });
+    }
+  }
+
+  // Edit/Delete via delegation (keep existing simple prompts for now)
+  document.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('.edit-session');
+    if (editBtn) {
+      const id = editBtn.dataset.id;
+      const title = prompt('Edit title', editBtn.dataset.title || '');
+      if (title === null) return;
+      const dateVal = prompt('Edit date (YYYY-MM-DD)', editBtn.dataset.date || '');
+      if (dateVal === null) return;
+      const fd = new FormData();
+      fd.append('title', title);
+      fd.append('date', dateVal);
+      const res = await fetch(EDIT_URL(id), { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd, credentials: 'same-origin' });
+      if (res && res.redirected) { window.location.href = res.url; return; }
+      const data = res ? await res.json() : null;
+      if (!data || !data.success) alert('Update failed');
+      return;
+    }
+    const delBtn = e.target.closest('.delete-session');
+    if (delBtn) {
+      if (!confirm('Delete this session? This will remove all its attendance records.')) return;
+      const id = delBtn.dataset.id;
+      const res = await fetch(DELETE_URL(id), { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' });
+      if (res && res.redirected) { window.location.href = res.url; return; }
+      const data = res ? await res.json() : null;
+      if (data && data.success) removeSessionRow(id); else alert('Delete failed');
+      return;
+    }
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAttendancePage);
+} else {
+  initAttendancePage();
+}
+ </script>
+{% endblock %}

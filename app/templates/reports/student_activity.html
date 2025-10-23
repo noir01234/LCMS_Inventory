@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Student Activity - LCMS{% endblock %}
+{% block page_title %}Student Activity{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-user-graduate me-2 text-success"></i>
+        Active Students by Borrowing
+      </h1>
+      <p class="text-muted mb-0">Top borrowers in the selected period</p>
+    </div>
+    <form method="get" class="d-flex align-items-end gap-3">
+      <div>
+        <label class="form-label fw-medium mb-1">Days</label>
+        <input type="number" min="7" step="1" class="form-control" name="days" value="{{ days }}" />
+      </div>
+      <div class="align-self-end">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-2"></i>Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-list me-2"></i>Top Active Students</div>
+      <div class="card-body p-0">
+        {% if active_students %}
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Course</th>
+                <th>Department</th>
+                <th class="text-end">Borrowed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in active_students %}
+              <tr>
+                <td>{{ s.name }}<div class="text-muted small">{{ s.student_id }}</div></td>
+                <td>{{ s.course }}</td>
+                <td>{{ s.department }}</td>
+                <td class="text-end">{{ s.borrow_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-info-circle me-2"></i>No student activity for this period.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-chart-bar me-2"></i>By Course</div>
+      <div class="card-body p-0">
+        {% if course_stats %}
+        <div class="table-responsive">
+          <table class="table table-striped mb-0">
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th class="text-end">Borrowed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in course_stats %}
+              <tr>
+                <td>{{ c.course }}</td>
+                <td class="text-end">{{ c.borrow_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-info-circle me-2"></i>No course breakdown available.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-4">
+  <a href="{{ url_for('reports.dashboard') }}" class="btn btn-outline-primary">
+    <i class="fas fa-arrow-left me-2"></i>Back to Reports
+  </a>
+</div>
+{% endblock %}

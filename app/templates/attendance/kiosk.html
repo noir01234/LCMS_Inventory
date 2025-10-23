@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance Kiosk</title>
+  <style>
+    :root{
+      --primary:#002060; /* ACLC primary */
+      --accent:#C00000;
+      --bg1:#eef2ff;
+      --bg2:#e6f0ff;
+      --ok:#16a34a;
+      --err:#dc2626;
+      --warn:#d97706;
+      --text:#0f172a;
+      --muted:#6b7280;
+    }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid; place-items: center;
+      background: radial-gradient(1200px 600px at 10% 10%, var(--bg1), transparent),
+                  radial-gradient(1000px 500px at 90% 90%, var(--bg2), transparent),
+                  linear-gradient(180deg, #ffffff, #f7f9ff 60%, #eef3ff);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: var(--text);
+    }
+    .topbar { position: fixed; inset: 0 0 auto 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; pointer-events: none; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:800; color: var(--primary); letter-spacing:.3px; text-transform: uppercase; font-size: 14px; }
+    .brand .dot { width:8px; height:8px; border-radius:999px; background: #22c55e; box-shadow:0 0 0 6px rgba(34,197,94,.15); }
+    .actions { pointer-events: auto; }
+    .btn-ghost { background: rgba(255,255,255,.75); border:1px solid rgba(0,0,0,.06); border-radius: 999px; padding: 8px 14px; color: var(--primary); cursor: pointer; font-weight:600; transition: .2s ease; backdrop-filter: saturate(140%) blur(8px); }
+    .btn-ghost:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+
+    .wrap { width: min(900px, 96vw); padding: 18px; }
+    .card {
+      position: relative; background: rgba(255,255,255,.82); border-radius: 18px; border:1px solid rgba(0,0,0,.06);
+      box-shadow: 0 10px 40px rgba(0,0,0,.08); padding: 28px 24px; backdrop-filter: saturate(180%) blur(12px);
+    }
+    .header { text-align: center; margin-bottom: 10px; }
+    .title { font-weight: 800; font-size: 22px; color: var(--primary); letter-spacing:.2px; }
+    .clock { color: var(--muted); font-size: 14px; margin-top: 6px; letter-spacing: .3px; }
+
+    .scan { display: grid; gap: 14px; margin-top: 16px; }
+    .scan label { text-align: center; font-weight: 700; color: #1f2937; letter-spacing:.4px; }
+    .scan .field {
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .scan .icon { position:absolute; left: 22px; font-size: 22px; color: var(--muted); pointer-events: none; }
+    .scan input {
+      width: 100%; font-size: 42px; padding: 18px 22px 18px 54px; border-radius: 14px; border: 2px solid #e5e7eb; outline: none;
+      text-align: center; letter-spacing: 1px; transition: .2s ease;
+    }
+    .scan input:focus { border-color: var(--primary); box-shadow: 0 0 0 6px rgba(0,32,96,.08); }
+    .scan .pulse { position:absolute; inset: -6px; border-radius: 18px; pointer-events: none; border: 2px solid rgba(0,32,96,.12); animation: pulse 1.6s infinite ease-out; }
+    @keyframes pulse { 0%{ opacity:.8; transform: scale(1);} 70%{ opacity:0; transform: scale(1.05);} 100%{ opacity:0; transform: scale(1.08);} }
+
+    .btn-primary { background: var(--primary); color: #fff; border: none; border-radius: 12px; padding: 14px 18px; font-size: 18px; cursor: pointer; font-weight:700; }
+    .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+
+    .feedback { margin-top: 18px; min-height: 72px; display: grid; place-items: center; text-align: center; }
+    .chip { display:inline-flex; align-items:center; gap:10px; padding: 14px 18px; border-radius: 14px; font-size: 22px; font-weight:800; transform: translateY(8px); opacity:0; animation: slideIn .25s ease forwards; }
+    .chip.ok { color:#065f46; background: #d1fae5; border:1px solid #a7f3d0; }
+    .chip.warn { color:#7c2d12; background: #ffedd5; border:1px solid #fed7aa; }
+    .chip.err { color:#7f1d1d; background: #fee2e2; border:1px solid #fecaca; }
+    @keyframes slideIn { to { transform: translateY(0); opacity:1; } }
+    .flash { animation: flash 600ms ease; }
+    @keyframes flash { 0%{ background: rgba(22,163,74,.1);} 100%{ background: transparent; } }
+
+    .hint { text-align: center; color: #6b7280; font-size: 14px; margin-top: 12px; }
+    .footer { margin-top: 16px; text-align: center; color: #9ca3af; font-size: 12px; }
+    .hide { display: none; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="dot" title="Scanner ready"></span> ACLC Library Attendance</div>
+    <div class="actions">
+      <button class="btn-ghost" id="fsBtn" title="Toggle Fullscreen">⛶ Fullscreen</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="card" id="card">
+      <div class="header">
+        <div class="title">{{ session.display_title() }}</div>
+        <div class="clock" id="clock"></div>
+      </div>
+      <div class="scan">
+        <label for="scanInput">Scan your Student ID</label>
+        <div class="field">
+          <span class="icon">🎫</span>
+          <span class="pulse" aria-hidden="true"></span>
+          <input id="scanInput" type="text" inputmode="numeric" autocomplete="off" autofocus placeholder="Focus here and scan" />
+        </div>
+        <button id="submitBtn" class="btn-primary">Time In</button>
+      </div>
+      <div class="feedback" aria-live="polite" aria-atomic="true">
+        <div id="msgOk" class="chip ok hide">✅ Timed in: <span id="okName"></span> — <span id="okCourse"></span></div>
+        <div id="msgDup" class="chip warn hide">⚠️ Already timed in: <span id="dupeName"></span> — <span id="dupeCourse"></span></div>
+        <div id="msgErr" class="chip err hide">❌ <span id="errText">Unable to time in</span></div>
+      </div>
+      <div class="hint">Your ID is recorded automatically. Ask staff if you need help.</div>
+
+      <!-- Last scan (single, replaces on new scans) -->
+      <div class="recent" aria-live="polite" aria-atomic="false" style="margin-top:14px;">
+        <div class="recent-title" style="font-weight:700;color:#374151;margin-bottom:6px;display:flex;align-items:center;gap:8px;">
+          <span style="font-size:18px;">🕒</span> Last scan
+        </div>
+        <div id="lastScanRow" style="background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:10px;padding:10px 12px;color:#111827;">
+          <span style="color:#6b7280;">No scans yet</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="beepOk" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" preload="auto"></audio>
+  <audio id="beepErr" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
+  <script src="/socket.io/socket.io.js"></script>
+
+  <script>
+    (function(){
+      const TIMEIN_URL = "/attendance/{{ session.id }}/time-in";
+      const PROFILE_URL = (sid) => `/attendance/student-profile/${encodeURIComponent(sid)}`;
+
+  const sessionId = Number('{{ session.id }}');
+  const scanInput = document.getElementById('scanInput');
+      const submitBtn = document.getElementById('submitBtn');
+      const msgOk = document.getElementById('msgOk');
+      const msgDup = document.getElementById('msgDup');
+      const msgErr = document.getElementById('msgErr');
+      const okName = document.getElementById('okName');
+  const okCourse = document.getElementById('okCourse');
+  const dupeName = document.getElementById('dupeName');
+  const dupeCourse = document.getElementById('dupeCourse');
+      const errText = document.getElementById('errText');
+      const beepOk = document.getElementById('beepOk');
+      const beepErr = document.getElementById('beepErr');
+      const fsBtn = document.getElementById('fsBtn');
+      const card = document.getElementById('card');
+      const lastScanRow = document.getElementById('lastScanRow');
+      function escapeHtml(s){ return String(s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+      function toHHMM(d){ const pad=n=> String(n).padStart(2,'0'); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+      function setLastScan({ name, course, dup }){
+        if (!lastScanRow) return;
+        const when = toHHMM(new Date());
+        const pill = dup ? `<span style="margin-left:8px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;padding:2px 8px;border-radius:999px;font-size:12px;">Duplicate</span>` : '';
+        lastScanRow.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="font-weight:800;">${escapeHtml(name || 'Student')}</div>
+            <div style="color:#6b7280;">${escapeHtml(course || '')}</div>
+            <div style="color:#374151;font-variant-numeric:tabular-nums;">${when}</div>
+          </div>${pill}`;
+      }
+
+      function show(el){ el.classList.remove('hide'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+      function hide(el){ el.classList.add('hide'); }
+      function clearMsgs(){ hide(msgOk); hide(msgDup); hide(msgErr); }
+      function autoClear(){ setTimeout(()=>{ clearMsgs(); }, 2400); }
+
+      function tick(){
+        const now = new Date();
+        const opts = { weekday:'short', year:'numeric', month:'short', day:'2-digit'};
+        const pad = (n)=> String(n).padStart(2,'0');
+        document.getElementById('clock').textContent = `${now.toLocaleDateString(undefined, opts)} • ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      }
+      setInterval(tick, 1000); tick();
+
+      function applyProfileToOk(student){
+        if (!student) return;
+        okName.textContent = student.name || okName.textContent || '';
+        okCourse.textContent = student.course || okCourse.textContent || '';
+        setLastScan({ name: okName.textContent, course: okCourse.textContent });
+      }
+      function applyProfileToDup(student){
+        if (!student) return;
+        dupeName.textContent = student.name || dupeName.textContent || '';
+        dupeCourse.textContent = student.course || dupeCourse.textContent || '';
+        setLastScan({ name: dupeName.textContent, course: dupeCourse.textContent, dup: true });
+      }
+
+      function doTimeIn(){
+        const sid = (scanInput.value || '').trim();
+        if (!sid){ clearMsgs(); show(msgErr); errText.textContent = 'Please scan your Student ID'; try{ beepErr.play(); }catch{}; autoClear(); return; }
+
+        // Preload profile for name feedback (optional)
+        fetch(PROFILE_URL(sid), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+          .then(r=>r.json()).then(data=>{
+            if (data && data.success){ applyProfileToOk(data.student); applyProfileToDup(data.student); }
+          }).catch(()=>{});
+
+        const fd = new FormData(); fd.append('student_id', sid);
+        submitBtn.disabled = true; clearMsgs();
+        fetch(TIMEIN_URL, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd })
+          .then(async r => {
+            let data; try { data = await r.json(); } catch { data = {}; }
+            if (r.status === 409){ // duplicate
+              setLastScan({ name: dupeName.textContent || okName.textContent || 'Student', course: dupeCourse.textContent || '', dup: true });
+              show(msgDup); try{ beepErr.play(); }catch{}; autoClear();
+            } else if (r.ok && data && data.success) {
+              if (data.attendance){
+                okName.textContent = data.attendance.student_name || okName.textContent || 'Student';
+                setLastScan({ name: okName.textContent, course: okCourse.textContent || '' });
+              }
+              show(msgOk); try{ beepOk.play(); }catch{}; autoClear();
+            } else {
+              errText.textContent = (data && data.message) || 'Unable to time in';
+              show(msgErr); try{ beepErr.play(); }catch{}; autoClear();
+            }
+          })
+          .catch(() => { clearMsgs(); show(msgErr); errText.textContent = 'Network error. Try again.'; try{ beepErr.play(); }catch{}; autoClear(); })
+          .finally(() => { submitBtn.disabled = false; scanInput.value=''; scanInput.focus(); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); });
+      }
+
+      submitBtn.addEventListener('click', doTimeIn);
+      scanInput.addEventListener('keydown', (e)=>{ if (e.key === 'Enter'){ e.preventDefault(); doTimeIn(); } });
+      setTimeout(()=> scanInput && scanInput.focus(), 50);
+
+      // Fullscreen toggle
+      fsBtn.addEventListener('click', async ()=>{
+        try{
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+            fsBtn.textContent = 'Exit Fullscreen';
+          } else {
+            await document.exitFullscreen();
+            fsBtn.textContent = '⛶ Fullscreen';
+          }
+        }catch{}
+      });
+
+      // Realtime: show last scan instantly from any device
+      try {
+        const socket = io();
+        socket.emit('join_attendance');
+        socket.on('attendance_timed_in', (data) => {
+          if (Number(data.session_id) !== sessionId) return;
+          // Show success with name/id; fetch course for enrichment
+          clearMsgs();
+          okName.textContent = data.student_name || 'Student';
+          okCourse.textContent = '';
+          show(msgOk);
+          try { beepOk.play(); } catch {}
+          setLastScan({ name: data.student_name, course: '' });
+          // Fetch course in background
+          const sid = data.student_id;
+          if (sid) {
+            fetch(PROFILE_URL(sid), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+              .then(r=>r.json()).then(p=>{
+                if (p && p.success) { okCourse.textContent = p.student.course || ''; setLastScan({ name: data.student_name, course: okCourse.textContent || '' }); }
+              }).catch(()=>{});
+          }
+          autoClear();
+        });
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

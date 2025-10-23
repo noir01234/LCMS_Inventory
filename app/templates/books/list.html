@@ -1,0 +1,1159 @@
+{% extends "base.html" %}
+
+{% block title %}Books - LCMS{% endblock %}
+{% block page_title %}Book Management{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2 text-dark fw-bold">
+                    <i class="fas fa-book me-2 text-primary"></i>
+                    Book Collection
+                </h1>
+                <p class="text-muted mb-0">Manage your library's book inventory</p>
+            </div>
+            <div class="d-flex gap-2">
+                {% if current_user.is_admin() %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBookModal">
+                    <i class="fas fa-plus-circle me-2"></i>Add New Book
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3" id="searchForm">
+            <div class="col-md-4">
+                <label for="search" class="form-label fw-medium">Search Books</label>
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text"
+                           class="form-control"
+                           id="search"
+                           name="search"
+                           value="{{ search }}"
+                           placeholder="Title, author, or ISBN...">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="category" class="form-label fw-medium">Category</label>
+                <select class="form-select" id="category" name="category">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category.category_id }}"
+                            {% if selected_category == category.category_id %}selected{% endif %}>
+                        {{ category.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="availability" class="form-label fw-medium">Availability</label>
+                <select class="form-select" id="availability" name="availability">
+                    <option value="">All Books</option>
+                    <option value="available">Available Only</option>
+                    <option value="borrowed">Currently Borrowed</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-label fw-medium" aria-hidden="true">&nbsp;</div>
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    </div>
+
+<!-- Books Grid -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-th-large me-2"></i>Books Grid
+        </h5>
+        <small class="text-muted">
+            Showing {{ books.items|length }} of {{ books.total }} books
+        </small>
+    </div>
+    <div class="card-body">
+        {% if books.items %}
+        <div id="booksGrid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
+            {% for book in books.items %}
+            <div class="col" id="book_col_{{ book.book_id }}">
+                <div class="book-card card h-100 spine--{{ (book.category.name | lower | replace(' ', '-')) }}"
+                     data-book-id="{{ book.book_id }}"
+                     data-book-title="{{ book.title }}"
+                     data-book-author="{{ book.author }}"
+                     data-book-isbn="{{ book.isbn or '' }}"
+                     data-book-category-name="{{ book.category.name }}"
+                     data-book-category-id="{{ book.category_id }}"
+                     data-book-quantity="{{ book.quantity }}"
+                     data-book-available="{{ book.available_copies }}"
+                     data-book-borrowed="{{ book.borrowed_copies }}">
+                    <div class="book-ribbon" aria-hidden="true"></div>
+                    <div class="book-spine"></div>
+                    {% if current_user.is_admin() %}
+                    <div class="book-actions d-flex gap-1">
+                        <button type="button" 
+                                class="btn btn-outline-light btn-sm view-book" 
+                                data-book-id="{{ book.book_id }}"
+                                data-book-title="{{ book.title }}"
+                                data-book-author="{{ book.author }}"
+                                data-book-isbn="{{ book.isbn or '' }}"
+                                data-book-category-name="{{ book.category.name }}"
+                                data-book-category-id="{{ book.category_id }}"
+                                data-book-quantity="{{ book.quantity }}"
+                                data-book-available="{{ book.available_copies }}"
+                                data-book-borrowed="{{ book.borrowed_copies }}"
+                                title="View Details">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        <button type="button" 
+                                class="btn btn-outline-light btn-sm edit-book" 
+                                data-book-id="{{ book.book_id }}"
+                                data-book-title="{{ book.title }}"
+                                data-book-author="{{ book.author }}"
+                                data-book-isbn="{{ book.isbn or '' }}"
+                                data-book-category-name="{{ book.category.name }}"
+                                data-book-category-id="{{ book.category_id }}"
+                                data-book-quantity="{{ book.quantity }}"
+                                title="Edit Book">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button type="button" 
+                                class="btn btn-outline-light btn-sm delete-book" 
+                                data-book-id="{{ book.book_id }}"
+                                data-book-title="{{ book.title }}"
+                                title="Delete Book">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    {% endif %}
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-2">
+                            <div class="d-flex align-items-start">
+                                <div class="book-icon me-3">
+                                    <i class="fas fa-book text-primary"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold text-dark mb-1 book-title">{{ book.title }}</div>
+                                    <div class="text-muted small mb-1 book-meta">by {{ book.author }}</div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <span class="badge bg-light text-dark">{{ book.book_id }}</span>
+                                        {% if book.isbn %}
+                                        <span class="badge bg-light text-muted">ISBN: {{ book.isbn }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-auto">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="badge bg-info bg-opacity-10 text-info border border-info">{{ book.category.name }}</span>
+                                <div class="d-flex align-items-center">
+                                    <div class="availability-indicator me-2 {% if book.available_copies > 0 %}bg-success{% else %}bg-danger{% endif %}"></div>
+                                    <small class="text-muted">{{ book.available_copies }}/{{ book.quantity }} Available</small>
+                                </div>
+                            </div>
+                            {% set pct = (book.available_copies / book.quantity * 100) | round(0, 'floor') if book.quantity else 0 %}
+                            <div class="availability-bar" data-pct="{{ pct }}" aria-hidden="true">
+                                <div class="availability-fill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-book-open fa-4x text-muted mb-4"></i>
+            <h5 class="text-muted">No books found</h5>
+            <p class="text-muted mb-4">
+                {% if search or selected_category %}
+                No books match your current filters. Try adjusting your search criteria.
+                {% else %}
+                Your library collection is empty. Start by adding some books.
+                {% endif %}
+            </p>
+            {% if current_user.is_admin() %}
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBookModal">
+                <i class="fas fa-plus-circle me-2"></i>Add First Book
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if books.pages > 1 %}
+<nav aria-label="Books pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if books.has_prev %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('books.list_books', page=books.prev_num, search=search, category=selected_category) }}">
+                <i class="fas fa-chevron-left"></i> Previous
+            </a>
+        </li>
+        {% endif %}
+        
+        {% for page_num in books.iter_pages() %}
+            {% if page_num %}
+                {% if page_num != books.page %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('books.list_books', page=page_num, search=search, category=selected_category) }}">
+                        {{ page_num }}
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item active">
+                    <span class="page-link">{{ page_num }}</span>
+                </li>
+                {% endif %}
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">…</span>
+            </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if books.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('books.list_books', page=books.next_num, search=search, category=selected_category) }}">
+                Next <i class="fas fa-chevron-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+<!-- Add Book Modal -->
+<div class="modal fade" id="addBookModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="addBookModalLabel">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="addBookModalLabel">
+                    <i class="fas fa-book-plus me-2"></i>Add New Book
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addBookForm" action="{{ url_for('books.add_book') }}" method="post" aria-describedby="addBookError">
+                <div class="modal-body">
+                    <div id="addBookError" class="alert alert-danger d-none" role="alert"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="add_book_id" class="form-label fw-medium">Book ID *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_book_id" 
+                                   name="book_id" 
+                                   placeholder="e.g., BK001"
+                                   required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="add_isbn" class="form-label fw-medium">ISBN</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_isbn" 
+                                   name="isbn" 
+                                   placeholder="978-0-123456-78-9">
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="add_title" class="form-label fw-medium">Title *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_title" 
+                                   name="title" 
+                                   placeholder="Enter book title"
+                                   required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="add_author" class="form-label fw-medium">Author *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_author" 
+                                   name="author" 
+                                   placeholder="Author name"
+                                   required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="add_category_name" class="form-label fw-medium">Category *</label>
+                            <input type="text" class="form-control" id="add_category_name" name="category_name" list="categoryOptions" placeholder="e.g., Fiction" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="add_quantity" class="form-label fw-medium">Quantity *</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="add_quantity" 
+                                   name="quantity" 
+                                   min="1" 
+                                   value="1"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="button" id="addBookSubmit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Add Book
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Book Modal -->
+<div class="modal fade" id="editBookModal" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Edit Book
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editBookForm">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="edit_book_id" class="form-label fw-medium">Book ID</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_book_id" 
+                                   name="book_id" 
+                                   readonly>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="edit_isbn" class="form-label fw-medium">ISBN</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_isbn" 
+                                   name="isbn">
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="edit_title" class="form-label fw-medium">Title *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_title" 
+                                   name="title" 
+                                   required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="edit_author" class="form-label fw-medium">Author *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_author" 
+                                   name="author" 
+                                   required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="edit_category_name" class="form-label fw-medium">Category *</label>
+                            <input type="text" class="form-control" id="edit_category_name" name="category_name" list="categoryOptions" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="edit_quantity" class="form-label fw-medium">Quantity *</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="edit_quantity" 
+                                   name="quantity" 
+                                   min="1" 
+                                   required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="button" id="editBookSubmit" class="btn btn-warning text-white">
+                        <i class="fas fa-save me-2"></i>Update Book
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Book Modal -->
+<div class="modal fade" id="viewBookModal" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-eye me-2"></i>Book Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <strong>Book ID:</strong>
+                        <p id="view_book_id" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>ISBN:</strong>
+                        <p id="view_isbn" class="mb-2"></p>
+                    </div>
+                    <div class="col-12">
+                        <strong>Title:</strong>
+                        <p id="view_title" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Author:</strong>
+                        <p id="view_author" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Category:</strong>
+                        <p id="view_category" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong>Total Copies:</strong>
+                        <p id="view_quantity" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong>Available:</strong>
+                        <p id="view_available" class="mb-2"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong>Borrowed:</strong>
+                        <p id="view_borrowed" class="mb-2"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Datalist for Category Autocomplete -->
+<datalist id="categoryOptions">
+    {% for category in categories %}
+    <option value="{{ category.name }}"></option>
+    {% endfor %}
+    {% if categories|length == 0 %}
+    <option value="General"></option>
+    {% endif %}
+    </datalist>
+
+<style>
+/* Card visuals */
+.book-icon {
+    width: 40px;
+    height: 40px;
+    background: rgba(37, 99, 235, 0.1);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+}
+
+.availability-indicator {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.book-card {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    background: #fff;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.book-card .book-spine {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 14px;
+    background: linear-gradient(180deg, #3b82f6 0%, #1e40af 100%);
+    box-shadow: inset -2px 0 2px rgba(0,0,0,0.08);
+}
+
+.book-card::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.04),
+        rgba(0,0,0,0.04) 2px,
+        rgba(0,0,0,0.02) 2px,
+        rgba(0,0,0,0.02) 4px
+    );
+}
+
+.book-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+}
+
+.book-ribbon {
+    position: absolute;
+    top: 0;
+    right: 16px;
+    width: 0;
+    height: 0;
+    border-left: 12px solid transparent;
+    border-right: 12px solid transparent;
+    border-top: 18px solid #ef4444; /* red ribbon */
+}
+
+.book-title {
+    line-height: 1.2;
+    max-height: 2.4em; /* 2 lines */
+    overflow: hidden;
+    display: -webkit-box;
+    line-clamp: 2; /* fallback */
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.book-meta {
+    color: #6b7280;
+}
+
+/* Actions overlay in top-right */
+.book-actions {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.book-card:hover .book-actions { opacity: 1; }
+.book-actions .btn {
+    backdrop-filter: blur(2px);
+    background-color: rgba(0,0,0,0.25);
+    color: #fff;
+    border-color: rgba(255,255,255,0.4);
+}
+.book-actions .btn:hover {
+    background-color: rgba(0,0,0,0.35);
+}
+
+/* Availability bar */
+.availability-bar {
+    height: 6px;
+    background: #eef2ff;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.availability-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #16a34a);
+}
+
+.btn-group-sm .btn {
+    padding: 0.25rem 0.5rem;
+}
+
+.modal-header {
+    border-radius: 12px 12px 0 0;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function initBooksPage() {
+    console.info('[BOOKS] Init');
+    // Make sure admin flag is available for client renderer
+    if (typeof document.body.dataset.isAdmin === 'undefined') {
+        document.body.dataset.isAdmin = '{{ "true" if current_user.is_admin() else "false" }}';
+    }
+
+    function initAvailabilityBars(scope) {
+        const root = scope || document;
+        root.querySelectorAll('.availability-bar').forEach(bar => {
+            const pct = Math.max(0, Math.min(100, parseInt(bar.getAttribute('data-pct') || '0', 10)));
+            const fill = bar.querySelector('.availability-fill');
+            if (fill) requestAnimationFrame(() => fill.style.width = pct + '%');
+        });
+    }
+    // Socket.IO: join books room for realtime updates
+    try {
+        const socket = io();
+        socket.emit('join_books');
+        socket.on('book_added', function(data) {
+            console.log('[BOOKS][SOCKET] book_added', data);
+            const grid = document.getElementById('booksGrid');
+            if (!grid) return;
+            const existing = grid.querySelector(`.book-card[data-book-id="${data.book_id}"]`);
+            if (existing) return;
+            const temp = document.createElement('div');
+            temp.innerHTML = renderBookCard(data).trim();
+            const newCol = temp.firstElementChild;
+            grid.prepend(newCol);
+            bindCardHandlers(newCol);
+            initAvailabilityBars(newCol);
+            updateHeaderCounter();
+        });
+        socket.on('book_updated', function(data) {
+            console.log('[BOOKS][SOCKET] book_updated', data);
+            const col = document.getElementById(`book_col_${data.book_id}`);
+            if (!col) {
+                setTimeout(() => window.location.reload(), 500);
+                return;
+            }
+            const temp = document.createElement('div');
+            temp.innerHTML = renderBookCard(data).trim();
+            const fresh = temp.firstElementChild;
+            col.replaceWith(fresh);
+            bindCardHandlers(fresh);
+            initAvailabilityBars(fresh);
+            updateHeaderCounter();
+        });
+        socket.on('book_deleted', function(data) {
+            console.log('[BOOKS][SOCKET] book_deleted', data);
+            const col = document.getElementById(`book_col_${data.book_id}`);
+            if (col) {
+                col.style.transition = 'opacity 0.25s ease';
+                col.style.opacity = '0';
+                setTimeout(() => col.remove(), 250);
+                updateHeaderCounter();
+            }
+        });
+    } catch (e) {
+        console.warn('[BOOKS] Socket.IO not available or failed to connect:', e);
+    }
+    // Helper: safely hide a modal after blurring any focused element within it
+    function safeHideModal(modalId) {
+        const modalEl = document.getElementById(modalId);
+        if (!modalEl) return;
+        const active = document.activeElement;
+        if (active && modalEl.contains(active) && typeof active.blur === 'function') {
+            active.blur();
+        }
+        let instance = bootstrap.Modal.getInstance(modalEl);
+        if (!instance) {
+            instance = new bootstrap.Modal(modalEl);
+        }
+        // Defer hide to next tick to let focus settle
+        setTimeout(() => instance.hide(), 0);
+    }
+
+    // Helper: render a grid card HTML for a book object returned by the server
+    function renderBookCard(book) {
+        const total = Number(book.quantity || 0);
+        const available = Number(book.available_copies || 0);
+        const borrowed = Math.max(0, total - available);
+        const isAvailable = available > 0;
+        const pct = total > 0 ? Math.floor((available / total) * 100) : 0;
+        const isbnBadge = book.isbn ? `<span class="badge bg-light text-muted">ISBN: ${book.isbn}</span>` : '';
+        const availabilityDot = isAvailable ? 'bg-success' : 'bg-danger';
+        const categoryName = book.category_name || '';
+        const spineClass = categoryName.toString().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+        const isAdmin = document.body.dataset.isAdmin === 'true';
+        return `
+        <div class="col" id="book_col_${book.book_id}">
+            <div class="book-card card h-100 spine--${spineClass}" data-book-id="${book.book_id}">
+                <div class="book-ribbon" aria-hidden="true"></div>
+                <div class="book-spine"></div>
+                ${isAdmin ? `
+                <div class="book-actions d-flex gap-1">
+                    <button type="button" 
+                            class="btn btn-outline-light btn-sm view-book" 
+                            data-book-id="${book.book_id}"
+                            data-book-title="${book.title}"
+                            data-book-author="${book.author}"
+                            data-book-isbn="${book.isbn || ''}"
+                            data-book-category-name="${categoryName}"
+                            data-book-category-id="${book.category_id || ''}"
+                            data-book-quantity="${total}"
+                            data-book-available="${available}"
+                            data-book-borrowed="${borrowed}"
+                            data-bs-toggle="tooltip" 
+                            title="View Details">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button type="button" 
+                            class="btn btn-outline-light btn-sm edit-book" 
+                            data-book-id="${book.book_id}"
+                            data-book-title="${book.title}"
+                            data-book-author="${book.author}"
+                            data-book-isbn="${book.isbn || ''}"
+                            data-book-category-name="${categoryName}"
+                            data-book-category-id="${book.category_id || ''}"
+                            data-book-quantity="${total}"
+                            data-bs-toggle="tooltip" 
+                            title="Edit Book">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button type="button" 
+                            class="btn btn-outline-light btn-sm delete-book" 
+                            data-book-id="${book.book_id}"
+                            data-book-title="${book.title}"
+                            data-bs-toggle="tooltip" 
+                            title="Delete Book">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                ` : ''}
+                <div class="card-body d-flex flex-column">
+                    <div class="mb-2">
+                        <div class="d-flex align-items-start">
+                            <div class="book-icon me-3">
+                                <i class="fas fa-book text-primary"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold text-dark mb-1 book-title">${book.title}</div>
+                                <div class="text-muted small mb-1 book-meta">by ${book.author}</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span class="badge bg-light text-dark">${book.book_id}</span>
+                                    ${isbnBadge}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-auto">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge bg-info bg-opacity-10 text-info border border-info">${categoryName}</span>
+                            <div class="d-flex align-items-center">
+                                <div class="availability-indicator me-2 ${availabilityDot}"></div>
+                                <small class="text-muted">${available}/${total} Available</small>
+                            </div>
+                        </div>
+                        <div class="availability-bar" data-pct="${pct}" aria-hidden="true">
+                            <div class="availability-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+
+    // View Book Modal
+    document.querySelectorAll('.view-book').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById('view_book_id').textContent = this.dataset.bookId;
+            document.getElementById('view_isbn').textContent = this.dataset.bookIsbn || 'N/A';
+            document.getElementById('view_title').textContent = this.dataset.bookTitle;
+            document.getElementById('view_author').textContent = this.dataset.bookAuthor;
+            document.getElementById('view_category').textContent = this.dataset.bookCategoryName || '';
+            document.getElementById('view_quantity').textContent = this.dataset.bookQuantity;
+            document.getElementById('view_available').textContent = this.dataset.bookAvailable;
+            document.getElementById('view_borrowed').textContent = this.dataset.bookBorrowed;
+            
+            new bootstrap.Modal(document.getElementById('viewBookModal')).show();
+        });
+    });
+
+    // Edit Book Modal
+    document.querySelectorAll('.edit-book').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById('edit_book_id').value = this.dataset.bookId;
+            document.getElementById('edit_isbn').value = this.dataset.bookIsbn;
+            document.getElementById('edit_title').value = this.dataset.bookTitle;
+            document.getElementById('edit_author').value = this.dataset.bookAuthor;
+            document.getElementById('edit_category_name').value = (this.dataset.bookCategoryName || '');
+            document.getElementById('edit_quantity').value = this.dataset.bookQuantity;
+            
+            document.getElementById('editBookForm').action = `/books/edit/${this.dataset.bookId}`;
+            new bootstrap.Modal(document.getElementById('editBookModal')).show();
+        });
+    });
+
+    // Handle Add Book Form
+    function bindCardHandlers(newCol) {
+        const viewBtn = newCol.querySelector('.view-book');
+        if (viewBtn) viewBtn.addEventListener('click', function() {
+            document.getElementById('view_book_id').textContent = this.dataset.bookId;
+            document.getElementById('view_isbn').textContent = this.dataset.bookIsbn || 'N/A';
+            document.getElementById('view_title').textContent = this.dataset.bookTitle;
+            document.getElementById('view_author').textContent = this.dataset.bookAuthor;
+            document.getElementById('view_category').textContent = this.dataset.bookCategoryName || '';
+            document.getElementById('view_quantity').textContent = this.dataset.bookQuantity;
+            document.getElementById('view_available').textContent = this.dataset.bookAvailable;
+            document.getElementById('view_borrowed').textContent = this.dataset.bookBorrowed;
+            new bootstrap.Modal(document.getElementById('viewBookModal')).show();
+        });
+        const editBtn = newCol.querySelector('.edit-book');
+        if (editBtn) editBtn.addEventListener('click', function() {
+            document.getElementById('edit_book_id').value = this.dataset.bookId;
+            document.getElementById('edit_isbn').value = this.dataset.bookIsbn || '';
+            document.getElementById('edit_title').value = this.dataset.bookTitle;
+            document.getElementById('edit_author').value = this.dataset.bookAuthor;
+            document.getElementById('edit_category_name').value = (this.dataset.bookCategoryName || '');
+            document.getElementById('edit_quantity').value = this.dataset.bookQuantity;
+            document.getElementById('editBookForm').action = `/books/edit/${this.dataset.bookId}`;
+            new bootstrap.Modal(document.getElementById('editBookModal')).show();
+        });
+        const deleteBtn = newCol.querySelector('.delete-book');
+        if (deleteBtn) deleteBtn.addEventListener('click', function() {
+            const bookId = this.dataset.bookId;
+            const bookTitle = this.dataset.bookTitle;
+            const col = document.getElementById('book_col_' + bookId);
+            if (confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis action cannot be undone.`)) {
+                fetch(`/books/delete/${bookId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                })
+                .then(r => r.json())
+                .then(d => {
+                    if (d && d.success && col) {
+                        col.style.transition = 'opacity 0.25s ease';
+                        col.style.opacity = '0';
+                        setTimeout(() => col.remove(), 250);
+                    }
+                });
+            }
+        });
+        // Activate tooltips inside this card
+        newCol.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+    }
+
+    function updateHeaderCounter() {
+        const counter = document.querySelector('.card-header small');
+        if (counter) {
+            const tbodyRows = document.querySelectorAll('tbody tr.book-row');
+            const totalMatch = counter.textContent.match(/of (\d+) books/);
+            const total = totalMatch ? totalMatch[1] : tbodyRows.length;
+            counter.textContent = `Showing ${tbodyRows.length} of ${total} books`;
+        }
+    }
+
+    function handleAddBookSubmit(e) {
+        e.preventDefault();
+        const form = e.currentTarget;
+        console.info('[BOOKS] Add submit fired');
+    const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        const formData = new FormData();
+        formData.append('book_id', document.getElementById('add_book_id').value);
+        formData.append('isbn', document.getElementById('add_isbn').value);
+        formData.append('title', document.getElementById('add_title').value);
+        formData.append('author', document.getElementById('add_author').value);
+        formData.append('category_name', document.getElementById('add_category_name').value);
+        formData.append('quantity', document.getElementById('add_quantity').value);
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin',
+            body: formData
+        })
+        .then(response => {
+            if (response.redirected) {
+                window.location.href = response.url;
+                return null;
+            }
+            const ct = response.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+                return null;
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!data) {
+                const err = document.getElementById('addBookError');
+                if (err) {
+                    err.textContent = 'Unexpected response from server. Please try again.';
+                    err.classList.remove('d-none');
+                }
+                return;
+            }
+            if (data.success) {
+                const grid = document.getElementById('booksGrid');
+                if (grid) {
+                    const temp = document.createElement('div');
+                    temp.innerHTML = renderBookCard(data.book).trim();
+                    const newCol = temp.firstElementChild;
+                    grid.prepend(newCol);
+                    bindCardHandlers(newCol);
+                    initAvailabilityBars(newCol);
+                    updateHeaderCounter();
+                }
+                form.reset();
+                safeHideModal('addBookModal');
+            } else {
+                console.warn('[BOOKS] Add error:', data.message);
+                const err = document.getElementById('addBookError');
+                if (err) {
+                    err.textContent = data.message || 'Unable to add book';
+                    err.classList.remove('d-none');
+                } else {
+                    alert('Error: ' + (data.message || 'Unable to add book'));
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            const err = document.getElementById('addBookError');
+            if (err) {
+                err.textContent = 'Network error. Please check your connection and try again.';
+                err.classList.remove('d-none');
+            }
+        })
+        .finally(() => {
+            if (submitBtn) submitBtn.disabled = false;
+        });
+    }
+
+    const addFormEl = document.getElementById('addBookForm');
+    if (addFormEl) {
+        console.info('[BOOKS] Add form bound');
+        addFormEl.addEventListener('submit', handleAddBookSubmit);
+        // Also bind explicit click on the modal's primary button to dispatch submit
+        const addSubmitBtn = document.getElementById('addBookSubmit');
+        if (addSubmitBtn) {
+            addSubmitBtn.addEventListener('click', function() {
+                // Dispatch a submit event from the form so e.currentTarget is the form in handler
+                addFormEl.dispatchEvent(new Event('submit', { cancelable: true }));
+            });
+        }
+    } else {
+        console.warn('[BOOKS] Add form not found');
+    }
+
+    // Reset Add modal when shown/hidden to prevent stale states
+    const addModalEl = document.getElementById('addBookModal');
+    if (addModalEl) {
+        addModalEl.addEventListener('show.bs.modal', () => {
+            const err = document.getElementById('addBookError');
+            if (err) err.classList.add('d-none');
+            if (addFormEl) addFormEl.reset();
+        });
+        addModalEl.addEventListener('hidden.bs.modal', () => {
+            const err = document.getElementById('addBookError');
+            if (err) err.classList.add('d-none');
+            if (addFormEl) addFormEl.reset();
+        });
+    }
+
+    // Handle Edit Book Form
+    function handleEditBookSubmit(e) {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        const formData = new FormData();
+        formData.append('title', document.getElementById('edit_title').value);
+        formData.append('author', document.getElementById('edit_author').value);
+        formData.append('isbn', document.getElementById('edit_isbn').value);
+        formData.append('category_name', document.getElementById('edit_category_name').value);
+        formData.append('quantity', document.getElementById('edit_quantity').value);
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin',
+            body: formData
+        })
+        .then(response => {
+            if (response.redirected) {
+                window.location.href = response.url;
+                return null;
+            }
+            const ct = response.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+                return null;
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!data) {
+                alert('Unexpected response from server. Please try again.');
+                return;
+            }
+            if (data.success) {
+                // Inline update of the edited row to avoid reload
+                const col = document.getElementById(`book_col_${data.book.book_id}`);
+                if (col) {
+                    const temp = document.createElement('div');
+                    temp.innerHTML = renderBookCard(data.book).trim();
+                    const fresh = temp.firstElementChild;
+                    col.replaceWith(fresh);
+                    bindCardHandlers(fresh);
+                    initAvailabilityBars(fresh);
+                    updateHeaderCounter();
+                }
+                safeHideModal('editBookModal');
+            } else {
+                alert('Error: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Network error. Please check your connection and try again.');
+        })
+        .finally(() => {
+            if (submitBtn) submitBtn.disabled = false;
+        });
+    }
+
+    const editFormEl = document.getElementById('editBookForm');
+    if (editFormEl) {
+        editFormEl.addEventListener('submit', handleEditBookSubmit);
+        const editSubmitBtn = document.getElementById('editBookSubmit');
+        if (editSubmitBtn) {
+            editSubmitBtn.addEventListener('click', function() {
+                editFormEl.dispatchEvent(new Event('submit', { cancelable: true }));
+            });
+        }
+    }
+
+    // Handle Delete Book (Realtime, no page reload)
+    document.querySelectorAll('.delete-book').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const bookId = this.dataset.bookId;
+            const bookTitle = this.dataset.bookTitle;
+            const col = document.getElementById('book_col_' + bookId);
+            
+            if (confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis action cannot be undone.`)) {
+                fetch(`/books/delete/${bookId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin'
+                })
+                .then(response => {
+                    if (response.redirected) {
+                        window.location.href = response.url;
+                        return null;
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data) return;
+                    if (data.success) {
+                        if (col) {
+                            col.style.transition = 'opacity 0.25s ease';
+                            col.style.opacity = '0';
+                            setTimeout(() => col.remove(), 250);
+                        }
+                        // Update count text
+                        updateHeaderCounter();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('An error occurred while deleting the book.');
+                });
+            }
+        });
+    });
+
+    // Category management is now inline via text inputs with datalist (no modal needed)
+
+    // Auto-submit form on filter change
+    document.querySelectorAll('select[name="category"], select[name="availability"]').forEach(function(select) {
+        select.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    });
+
+    // Initialize availability bars for server-rendered cards
+    initAvailabilityBars(document);
+
+    // Live Search: debounce input and fetch updated grid
+    const searchInput = document.getElementById('search');
+    const categorySelect = document.getElementById('category');
+    const availabilitySelect = document.getElementById('availability');
+    let liveTimer = null;
+    function triggerLiveSearch() {
+        const params = new URLSearchParams(window.location.search);
+        params.set('search', searchInput ? (searchInput.value || '') : '');
+        if (categorySelect) {
+            const v = categorySelect.value;
+            if (v) params.set('category', v); else params.delete('category');
+        }
+        if (availabilitySelect) {
+            const v = availabilitySelect.value;
+            if (v) params.set('availability', v); else params.delete('availability');
+        }
+        params.delete('page');
+        const url = `${window.location.pathname}?${params.toString()}`;
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(r => r.text())
+            .then(html => {
+                // Parse and extract the new grid and header counter
+                const dom = new DOMParser().parseFromString(html, 'text/html');
+                const newGrid = dom.querySelector('#booksGrid');
+                const newHeaderSmall = dom.querySelector('.card-header small');
+                const grid = document.getElementById('booksGrid');
+                if (newGrid && grid) {
+                    grid.replaceWith(newGrid);
+                    // Rebind handlers for cards
+                    newGrid.querySelectorAll('.col').forEach(col => bindCardHandlers(col));
+                    // Re-init availability bars
+                    initAvailabilityBars(newGrid);
+                }
+                if (newHeaderSmall) {
+                    const headerSmall = document.querySelector('.card-header small');
+                    if (headerSmall) headerSmall.textContent = newHeaderSmall.textContent;
+                }
+            })
+            .catch(() => {});
+    }
+    function debounce(fn, ms) {
+        return function() {
+            clearTimeout(liveTimer); liveTimer = setTimeout(fn, ms);
+        }
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', debounce(triggerLiveSearch, 250));
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBooksPage);
+} else {
+    initBooksPage();
+}
+</script>
+{% endblock %}

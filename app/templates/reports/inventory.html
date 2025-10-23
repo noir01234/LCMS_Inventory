@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Report - LCMS{% endblock %}
+{% block page_title %}Inventory Report{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Total Titles</div>
+        <div class="h4 fw-bold mb-0">{{ stats.total_books }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Total Copies</div>
+        <div class="h4 fw-bold mb-0">{{ stats.total_copies }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Borrowed Copies</div>
+        <div class="h4 fw-bold mb-0">{{ stats.borrowed_copies }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stats-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Utilization</div>
+        <div class="h4 fw-bold mb-0">{{ '%.1f'|format(stats.utilization_rate) }}%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-level-down-alt me-2"></i>Low Stock (Available < 2)</div>
+      <div class="card-body p-0">
+        {% if low_stock %}
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Book ID</th>
+                <th>Title</th>
+                <th>Available</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in low_stock %}
+              <tr>
+                <td>{{ b.book_id }}</td>
+                <td>{{ b.title }}</td>
+                <td>{{ b.available_copies }}</td>
+                <td>{{ b.quantity }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-check-circle me-2"></i>No low-stock titles.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="fas fa-sleep me-2"></i>Never Borrowed</div>
+      <div class="card-body p-0">
+        {% if never_borrowed %}
+        <div class="table-responsive">
+          <table class="table table-striped mb-0">
+            <thead>
+              <tr>
+                <th>Book ID</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in never_borrowed %}
+              <tr>
+                <td>{{ b.book_id }}</td>
+                <td>{{ b.title }}</td>
+                <td>{{ b.author }}</td>
+                <td>{{ b.category.name if b.category else '-' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-check-circle me-2"></i>All titles have been borrowed at least once.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-4">
+  <a href="{{ url_for('reports.dashboard') }}" class="btn btn-outline-primary">
+    <i class="fas fa-arrow-left me-2"></i>Back to Reports
+  </a>
+</div>
+{% endblock %}

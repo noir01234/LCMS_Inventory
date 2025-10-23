@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Popular Books - LCMS{% endblock %}
+{% block page_title %}Popular Books{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-star me-2 text-primary"></i>
+        Most Borrowed Books
+      </h1>
+      <p class="text-muted mb-0">Top titles in the past period</p>
+    </div>
+    <form method="get" class="d-flex align-items-end gap-3">
+      <div>
+        <label class="form-label fw-medium mb-1">Days</label>
+        <input type="number" min="7" step="1" class="form-control" name="days" value="{{ days }}" />
+      </div>
+      <div class="align-self-end">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-2"></i>Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <i class="fas fa-book me-2"></i>Top Borrowed Books
+      </div>
+      <div class="card-body p-0">
+        {% if popular_books %}
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Book ID</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th class="text-end">Borrows</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in popular_books %}
+              <tr>
+                <td>{{ b.book_id }}</td>
+                <td>{{ b.title }}</td>
+                <td>{{ b.author }}</td>
+                <td class="text-end">{{ b.borrow_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-info-circle me-2"></i>No borrow data for this period.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <i class="fas fa-tags me-2"></i>Category Stats
+      </div>
+      <div class="card-body p-0">
+        {% if category_stats %}
+        <div class="table-responsive">
+          <table class="table table-striped mb-0">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th class="text-end">Borrows</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in category_stats %}
+              <tr>
+                <td>{{ c.category_name }}</td>
+                <td class="text-end">{{ c.borrow_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <i class="fas fa-info-circle me-2"></i>No category data for this period.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-4">
+  <a href="{{ url_for('reports.dashboard') }}" class="btn btn-outline-primary">
+    <i class="fas fa-arrow-left me-2"></i>Back to Reports
+  </a>
+</div>
+{% endblock %}

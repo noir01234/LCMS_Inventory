@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Session {{ session.id }} - LCMS{% endblock %}
+{% block page_title %}Attendance Session{% endblock %}
+
+{% block content %}
+<!-- ✅ Student Profile Modal -->
+<div class="modal fade" id="studentProfileModal" tabindex="-1" aria-labelledby="studentProfileModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0 rounded-4">
+      <div class="modal-header bg-primary text-white rounded-top-4">
+        <h5 class="modal-title fw-bold">
+          <i class="fas fa-user-graduate me-2"></i>Student Profile
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body text-center py-4">
+        <!-- Error Message -->
+        <div id="profileError" class="alert alert-danger d-none" role="alert"></div>
+
+        <!-- Profile Content -->
+        <div id="profileContent" class="d-none">
+          <div class="d-flex flex-column align-items-center mb-3">
+            <img id="profileImage" src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                 alt="Profile" class="rounded-circle border shadow-sm mb-3" style="width: 120px; height: 120px; object-fit: cover;">
+            <h5 id="profileName" class="fw-bold mb-1"></h5>
+            <p class="text-muted mb-2" id="profileID"></p>
+          </div>
+          <div class="text-start px-4">
+            <p><i class="fas fa-book me-2 text-primary"></i><strong>Course:</strong> <span id="profileCourse"></span></p>
+            <p><i class="fas fa-building me-2 text-primary"></i><strong>Department:</strong> <span id="profileDept"></span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer bg-light border-0">
+        <button type="button" class="btn btn-secondary px-4 rounded-pill" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ Attendance Page -->
+<div class="row g-3">
+  <div class="col-12">
+    <div class="card mb-4 shadow-sm border-0">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center border-bottom">
+        <div class="fw-semibold text-primary"><i class="fas fa-clipboard-check me-2"></i>{{ session.display_title() }}</div>
+        <div class="d-flex gap-2">
+          <a class="btn btn-outline-dark btn-sm" href="{{ url_for('attendance.kiosk', session_id=session.id) }}" target="_blank" rel="noopener">
+            <i class="fas fa-tv me-1"></i> Open Kiosk
+          </a>
+          <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('attendance.list_sessions') }}">
+            <i class="fas fa-arrow-left me-1"></i> Back
+          </a>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label fw-medium" for="timein_student_id">Student ID</label>
+            <input type="text" class="form-control" id="timein_student_id" placeholder="Scan or enter Student ID">
+          </div>
+          <div class="col-md-3">
+            <button id="timein_submit" class="btn btn-primary rounded-pill px-4">
+              <i class="fas fa-sign-in-alt me-2"></i>Time In
+            </button>
+          </div>
+          <div class="col-12">
+            <div id="timein_error" class="alert alert-danger d-none" role="alert"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timed-in Students Table -->
+  <div class="col-12">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center border-bottom">
+        <h5 class="mb-0 text-primary"><i class="fas fa-users me-2"></i>Timed-in Students</h5>
+        <small class="text-muted">Total: <span id="recCount">{{ records|length if records is defined else 0 }}</span></small>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+              <tr>
+                <th style="width: 140px;">Time In</th>
+                <th>Student</th>
+                <th>Student ID</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              {% if records and records|length > 0 %}
+                {% for r in records %}
+                <tr data-id="{{ r.id }}">
+                  <td>{{ r.time_in.strftime('%H:%M') }}</td>
+                  <td>{{ r.student.name if r.student else r.student_id }}</td>
+                  <td>{{ r.student_id }}</td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="3" class="text-center text-muted py-4">No attendance records yet.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function initSessionDetail() {
+  const sessionId = Number('{{ session.id }}');
+  const TIMEIN_URL = "{{ url_for('attendance.time_in', session_id=session.id) }}";
+  const PROFILE_URL = (sid) => `/attendance/student-profile/${encodeURIComponent(sid)}`;
+
+  function showError(msg) {
+    const el = document.getElementById('timein_error');
+    el.textContent = msg || 'An error occurred.';
+    el.classList.remove('d-none');
+  }
+  function clearError() {
+    const el = document.getElementById('timein_error');
+    el.classList.add('d-none');
+    el.textContent = '';
+  }
+
+  // ✅ Student profile modal display
+  function showProfileModal(student) {
+    document.getElementById('profileError').classList.add('d-none');
+    document.getElementById('profileContent').classList.remove('d-none');
+    document.getElementById('profileName').textContent = student.name;
+    document.getElementById('profileID').textContent = student.student_id;
+    document.getElementById('profileCourse').textContent = student.course;
+    document.getElementById('profileDept').textContent = student.department;
+    new bootstrap.Modal(document.getElementById('studentProfileModal')).show();
+  }
+
+  function showProfileError(msg) {
+    document.getElementById('profileContent').classList.add('d-none');
+    const el = document.getElementById('profileError');
+    el.textContent = msg || 'Student not found.';
+    el.classList.remove('d-none');
+    new bootstrap.Modal(document.getElementById('studentProfileModal')).show();
+  }
+
+  function prependRecordRow(a) {
+    const tbody = document.getElementById('recordsBody');
+    const empty = tbody.querySelector('td[colspan]');
+    if (empty) empty.closest('tr').remove();
+    const tr = document.createElement('tr');
+    tr.dataset.id = a.id;
+    tr.innerHTML = `<td>${a.time_in}</td><td>${a.student_name || a.student_id}</td><td>${a.student_id}</td>`;
+    tbody.prepend(tr);
+    const c = document.getElementById('recCount');
+    c.textContent = String(parseInt(c.textContent || '0') + 1);
+  }
+
+  // ✅ Time-in handler
+  const submitBtn = document.getElementById('timein_submit');
+  const inputEl = document.getElementById('timein_student_id');
+  function doTimeIn() {
+    clearError();
+    const sid = (inputEl.value || '').trim();
+    if (!sid) { showError('Please enter a Student ID.'); return; }
+
+    // Fetch profile first
+    fetch(PROFILE_URL(sid), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+      .then(r => r.json())
+      .then(data => {
+        if (!data || !data.success) return showProfileError(data?.message || 'Student not found.');
+        showProfileModal(data.student);
+      })
+      .catch(() => showProfileError('Network error.'));
+
+    // Send time-in
+    const fd = new FormData();
+    fd.append('student_id', sid);
+    fetch(TIMEIN_URL, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && data.attendance) {
+          prependRecordRow(data.attendance);
+          inputEl.value = '';
+          inputEl.focus();
+        } else showError(data.message || 'Unable to time-in.');
+      })
+      .catch(() => showError('Network error. Please try again.'));
+  }
+
+  submitBtn.addEventListener('click', doTimeIn);
+  inputEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doTimeIn(); } });
+
+  // ✅ Real-time update listener
+  try {
+    const socket = io();
+    socket.emit('join_attendance');
+    socket.on('attendance_timed_in', function(data) {
+      if (Number(data.session_id) === sessionId) prependRecordRow(data);
+    });
+  } catch {}
+}
+
+document.readyState === 'loading'
+  ? document.addEventListener('DOMContentLoaded', initSessionDetail)
+  : initSessionDetail();
+</script>
+{% endblock %}

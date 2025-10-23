@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - LCMS{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h4 mb-1 text-dark fw-bold">
+                    <i class="fas fa-tachometer-alt me-2 text-primary"></i>
+                    Dashboard Overview
+                </h1>
+                <p class="text-muted mb-0 small">Welcome back, {{ current_user.name }}! Here's your library overview.</p>
+            </div>
+            <div class="text-end">
+                <small class="text-muted">
+                    <i class="fas fa-clock me-1"></i>
+                    {{ current_date.strftime('%b %d, %Y at %I:%M %p') }}
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card border-0 h-100">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <div class="stats-icon primary">
+                            <i class="fas fa-book"></i>
+                        </div>
+                        <h3 class="mb-1 fw-bold text-dark">{{ stats.total_books }}</h3>
+                        <p class="text-muted mb-0 small fw-medium">Total Books</p>
+                        <div class="mt-2">
+                            <span class="badge bg-light text-primary">
+                                <i class="fas fa-check-circle me-1"></i>Active Collection
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card border-0 h-100">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <div class="stats-icon success">
+                            <i class="fas fa-user-graduate"></i>
+                        </div>
+                        <h3 class="mb-1 fw-bold text-dark">{{ stats.total_students }}</h3>
+                        <p class="text-muted mb-0 small fw-medium">Registered Students</p>
+                        <div class="mt-2">
+                            <span class="badge bg-light text-success">
+                                <i class="fas fa-users me-1"></i>Active Members
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card border-0 h-100">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <div class="stats-icon warning">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <h3 class="mb-1 fw-bold text-dark">{{ stats.active_borrowings }}</h3>
+                        <p class="text-muted mb-0 small fw-medium">Active Borrowings</p>
+                        <div class="mt-2">
+                            <span class="badge bg-light text-warning">
+                                <i class="fas fa-clock me-1"></i>In Progress
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+        <div class="card stats-card border-0 h-100">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <div class="stats-icon danger">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h3 class="mb-1 fw-bold text-dark">{{ stats.overdue_books }}</h3>
+                        <p class="text-muted mb-0 small fw-medium">Overdue Books</p>
+                        <div class="mt-2">
+                            <span class="badge bg-light text-danger">
+                                <i class="fas fa-alert me-1"></i>Need Attention
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions & Recent Activity -->
+<div class="row g-3 mb-3">
+    <!-- Quick Actions -->
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-bolt me-2"></i>Quick Actions
+                </h5>
+            </div>
+            <div class="card-body py-3">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('transactions.borrow_book') }}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus-circle me-2"></i>
+                        Borrow Book
+                    </a>
+                    <a href="{{ url_for('books.add_book') }}" class="btn btn-success btn-sm">
+                        <i class="fas fa-book-plus me-2"></i>
+                        Add New Book
+                    </a>
+                    <a href="{{ url_for('students.add_student') }}" class="btn btn-info btn-sm">
+                        <i class="fas fa-user-plus me-2"></i>
+                        Register Student
+                    </a>
+                    <a href="{{ url_for('transactions.overdue_books') }}" class="btn btn-warning btn-sm">
+                        <i class="fas fa-clock me-2"></i>
+                        View Overdue Books
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Recent Transactions
+                </h5>
+                <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-outline-primary btn-sm">
+                    View All
+                </a>
+            </div>
+            <div class="card-body py-2" style="max-height: 300px; overflow-y: auto;">
+                {% if recent_transactions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0 table-sm">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Book</th>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for transaction in recent_transactions %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-primary rounded-circle me-2 d-flex align-items-center justify-content-center">
+                                                <i class="fas fa-user text-white small"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-medium text-dark">{{ transaction.student.name }}</div>
+                                                <small class="text-muted">{{ transaction.student.student_id }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium text-dark">{{ transaction.book.title[:30] }}{% if transaction.book.title|length > 30 %}...{% endif %}</div>
+                                        <small class="text-muted">by {{ transaction.book.author }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium">{{ transaction.borrow_date.strftime('%b %d') }}</div>
+                                        <small class="text-muted">{{ transaction.borrow_date.strftime('%Y') }}</small>
+                                    </td>
+                                    <td>
+                                        {% if transaction.is_returned %}
+                                            <span class="badge bg-success">Returned</span>
+                                        {% elif transaction.is_overdue %}
+                                            <span class="badge bg-danger">Overdue</span>
+                                        {% else %}
+                                            <span class="badge bg-primary">Active</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No recent transactions found.</p>
+                        <a href="{{ url_for('transactions.borrow_book') }}" class="btn btn-primary">
+                            Start First Transaction
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Popular Books -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-star me-2"></i>Most Popular Books
+                </h5>
+            </div>
+            <div class="card-body py-2" style="max-height: 280px; overflow-y: auto;">
+                {% if popular_books %}
+                    <div class="list-group list-group-flush">
+                        {% for book in popular_books %}
+                        <div class="list-group-item border-0 px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <div class="fw-medium text-dark">{{ book.title }}</div>
+                                    <small class="text-muted">by {{ book.author }}</small>
+                                </div>
+                                <span class="badge bg-primary rounded-pill">{{ book.borrow_count }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-book-open fa-2x text-muted mb-3"></i>
+                        <p class="text-muted mb-0">No borrowing data available yet.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>Library Statistics
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="text-center">
+                            <div class="h2 fw-bold text-primary mb-1">{{ stats.available_books }}</div>
+                            <div class="text-muted small">Available Copies</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="text-center">
+                            <div class="h2 fw-bold text-success mb-1">
+                                {{ ((stats.total_books - stats.overdue_books) / stats.total_books * 100) | round(1) if stats.total_books > 0 else 0 }}%
+                            </div>
+                            <div class="text-muted small">Collection Health</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <hr class="my-3">
+                
+                <div class="row g-3">
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Utilization Rate</small>
+                            <small class="fw-medium">
+                                {{ ((stats.active_borrowings / stats.total_books * 100) | round(1)) if stats.total_books > 0 else 0 }}%
+                            </small>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-primary" style="width: {{ ((stats.active_borrowings / stats.total_books * 100) | round(1)) if stats.total_books > 0 else 0 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.avatar-sm {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+}
+
+/* Compact dashboard styles */
+.stats-card .card-body {
+    padding: 1rem !important;
+}
+
+.stats-icon {
+    width: 45px !important;
+    height: 45px !important;
+    font-size: 1.2rem !important;
+    margin-bottom: 0.5rem !important;
+}
+
+.card-body {
+    padding: 1rem !important;
+}
+
+.card-header {
+    padding: 0.75rem 1rem !important;
+}
+
+.stats-card .card-body {
+    position: relative;
+    overflow: hidden;
+}
+
+.stats-card::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 100px;
+    height: 100px;
+    background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1));
+    transform: rotate(45deg);
+    transition: all 0.3s ease;
+}
+
+.stats-card:hover::before {
+    top: -40%;
+    right: -40%;
+}
+
+.list-group-item {
+    transition: all 0.2s ease;
+}
+
+.list-group-item:hover {
+    background-color: rgba(37, 99, 235, 0.05);
+    border-radius: 8px;
+}
+
+.progress {
+    border-radius: 10px;
+    background-color: rgba(37, 99, 235, 0.1);
+}
+
+.progress-bar {
+    border-radius: 10px;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Add animation to stats cards
+document.addEventListener('DOMContentLoaded', function() {
+    const statsCards = document.querySelectorAll('.stats-card');
+    statsCards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        
+        setTimeout(() => {
+            card.style.transition = 'all 0.5s ease';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, index * 100);
+    });
+});
+</script>
+{% endblock %}

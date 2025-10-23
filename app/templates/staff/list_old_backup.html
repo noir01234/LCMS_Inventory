@@ -1,0 +1,722 @@
+{% extends "base.html" %}
+
+{% block title %}Staff - LCMS{% endblock %}
+{% block page_title %}Staff Management{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2 text-dark fw-bold">
+                    <i class="fas fa-user-tie me-2 text-primary"></i>
+                    Staff Management
+                </h1>
+                <p class="text-muted mb-0">Manage library staff members</p>
+            </div>
+            <div class="d-flex gap-2">
+                {% if current_user.is_admin() %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addStaffModal">
+                    <i class="fas fa-plus-circle me-2"></i>Add New Staff
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3" id="searchForm">
+            <div class="col-md-4">
+                <label for="search" class="form-label fw-medium">Search Staff</label>
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text"
+                           class="form-control"
+                           id="search"
+                           name="search"
+                           value="{{ search }}"
+                           placeholder="Name or username...">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="role" class="form-label fw-medium">Role</label>
+                <select class="form-select" id="role" name="role">
+                    <option value="">All Roles</option>
+                    <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Admin</option>
+                    <option value="staff" {% if selected_role == 'staff' %}selected{% endif %}>Staff</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="status" class="form-label fw-medium">Status</label>
+                <select class="form-select" id="status" name="status">
+                    <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+                    <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-grid align-self-end">
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="fas fa-filter me-1"></i>Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Staff Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-users me-2"></i>Staff Members
+        </h5>
+        <small class="text-muted">
+            Showing {{ staff.items|length }} of {{ staff.total }} staff members
+        </small>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="staffTableBody">
+                    {% if staff.items %}
+                        {% for s in staff.items %}
+                        <tr class="staff-row" id="staff_row_{{ s.staff_id }}" data-staff-id="{{ s.staff_id }}">
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="user-avatar-sm bg-primary text-white me-2">
+                                        {{ s.name[0].upper() }}
+                                    </div>
+                                    <strong>{{ s.name }}</strong>
+                                </div>
+                            </td>
+                            <td>{{ s.username }}</td>
+                            <td>
+                                <span class="badge {% if s.role == 'admin' %}bg-danger{% else %}bg-info{% endif %}">
+                                    {{ s.role.title() }}
+                                </span>
+                            </td>
+                            <td>{{ s.created_at.strftime('%b %d, %Y') if s.created_at else 'N/A' }}</td>
+                            <td>
+                                <span class="badge {% if s.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {% if s.is_active %}Active{% else %}Inactive{% endif %}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    {% if current_user.is_admin() %}
+                                    <button type="button" 
+                                            class="btn btn-outline-secondary edit-staff" 
+                                            data-staff-id="{{ s.staff_id }}"
+                                            data-staff-name="{{ s.name }}"
+                                            data-staff-student-id="{{ s.student_id }}"
+                                            data-staff-role="{{ s.role }}"
+                                            title="Edit Staff">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if s.staff_id != current_user.staff_id %}
+                                    <button type="button" 
+                                            class="btn btn-outline-danger delete-staff" 
+                                            data-staff-id="{{ s.staff_id }}"
+                                            data-staff-name="{{ s.name }}"
+                                            data-staff-active="{{ s.is_active }}"
+                                            title="{% if s.is_active %}Deactivate{% else %}Permanently Delete{% endif %} Staff">
+                                        <i class="fas {% if s.is_active %}fa-ban{% else %}fa-trash{% endif %}"></i>
+                                    </button>
+                                    {% endif %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-5">
+                                <i class="fas fa-user-tie fa-3x mb-3"></i>
+                                <div>No staff members found</div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if staff.pages > 1 %}
+<nav aria-label="Staff pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if staff.has_prev %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('staff.list_staff', page=staff.prev_num, search=search, role=selected_role, status=selected_status) }}">
+                <i class="fas fa-chevron-left"></i> Previous
+            </a>
+        </li>
+        {% endif %}
+        
+        {% for page_num in staff.iter_pages() %}
+            {% if page_num %}
+                {% if page_num != staff.page %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('staff.list_staff', page=page_num, search=search, role=selected_role, status=selected_status) }}">
+                        {{ page_num }}
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item active">
+                    <span class="page-link">{{ page_num }}</span>
+                </li>
+                {% endif %}
+            {% else %}
+            <li class="page-item disabled">
+                <span class="page-link">…</span>
+            </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if staff.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('staff.list_staff', page=staff.next_num, search=search, role=selected_role, status=selected_status) }}">
+                Next <i class="fas fa-chevron-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+<!-- Add Staff Modal -->
+<div class="modal fade" id="addStaffModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="addStaffModalLabel">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="addStaffModalLabel">
+                    <i class="fas fa-user-plus me-2"></i>Add New Staff
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addStaffForm" action="{{ url_for('staff.add_staff') }}" method="post" aria-describedby="addStaffError">
+                <div class="modal-body">
+                    <div id="addStaffError" class="alert alert-danger d-none" role="alert"></div>
+                    <div id="addStaffSuccess" class="alert alert-success d-none" role="alert"></div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="add_staff_student_id" class="form-label fw-medium">Student ID *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_staff_student_id" 
+                                   name="student_id" 
+                                   placeholder="e.g., 2021-0001"
+                                   required>
+                            <small class="text-muted">Enter an existing student ID from the database</small>
+                        </div>
+                        
+                        <!-- Student Info Display (populated when valid ID entered) -->
+                        <div class="col-12 d-none" id="add_student_info">
+                            <div class="card bg-light">
+                                <div class="card-body py-2">
+                                    <h6 class="mb-1">Student Information</h6>
+                                    <p class="mb-0"><strong>Name:</strong> <span id="add_display_name">-</span></p>
+                                    <p class="mb-0"><strong>Course:</strong> <span id="add_display_course">-</span></p>
+                                    <p class="mb-0"><strong>Department:</strong> <span id="add_display_department">-</span></p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="add_staff_password" class="form-label fw-medium">Password *</label>
+                            <input type="password" 
+                                   class="form-control" 
+                                   id="add_staff_password" 
+                                   name="password" 
+                                   placeholder="Enter password"
+                                   required>
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="add_staff_role" class="form-label fw-medium">Role *</label>
+                            <select class="form-select" id="add_staff_role" name="role" required>
+                                <option value="staff">Staff</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="button" id="addStaffSubmit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Add Staff
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Staff Modal -->
+<div class="modal fade" id="editStaffModal" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Edit Staff
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editStaffForm">
+                <div class="modal-body">
+                    <div id="editStaffError" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="edit_staff_id" name="staff_id">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Student ID</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_staff_student_id" 
+                                   readonly
+                                   disabled>
+                            <small class="text-muted">Student ID cannot be changed</small>
+                        </div>
+                        
+                        <div class="col-12">
+                            <label class="form-label fw-medium">Full Name</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_staff_name" 
+                                   readonly
+                                   disabled>
+                            <small class="text-muted">Name is linked to student record</small>
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="edit_staff_password" class="form-label fw-medium">Password</label>
+                            <input type="password" 
+                                   class="form-control" 
+                                   id="edit_staff_password" 
+                                   name="password" 
+                                   placeholder="Leave blank to keep current password">
+                            <small class="text-muted">Only fill if you want to change the password</small>
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="edit_staff_role" class="form-label fw-medium">Role *</label>
+                            <select class="form-select" id="edit_staff_role" name="role" required>
+                                <option value="staff">Staff</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="button" id="editStaffSubmit" class="btn btn-warning text-white">
+                        <i class="fas fa-save me-2"></i>Update Staff
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.user-avatar-sm {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+</style>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function initStaffPage() {
+    console.info('[STAFF] Init');
+    
+    // Socket.IO: join staff room for realtime updates
+    try {
+        const socket = io();
+        socket.emit('join_staff');
+        socket.on('staff_added', function(data) {
+            console.log('[STAFF][SOCKET] staff_added', data);
+            insertOrUpdateRow(data);
+        });
+        socket.on('staff_updated', function(data) {
+            console.log('[STAFF][SOCKET] staff_updated', data);
+            insertOrUpdateRow(data);
+        });
+        socket.on('staff_deleted', function(data) {
+            console.log('[STAFF][SOCKET] staff_deleted', data);
+            removeStaffRow(data.staff_id);
+        });
+    } catch (e) {
+        console.warn('[STAFF] Socket.IO not available or failed to connect:', e);
+    }
+    
+    function renderStaffRow(s) {
+        const isAdmin = s.role === 'admin';
+        const isActive = s.is_active;
+        const currentUserId = {{ current_user.staff_id }};
+        const canDelete = s.staff_id !== currentUserId;
+        
+        return `
+        <tr class="staff-row" id="staff_row_${s.staff_id}" data-staff-id="${s.staff_id}">
+            <td>
+                <div class="d-flex align-items-center">
+                    <div class="user-avatar-sm bg-primary text-white me-2">
+                        ${s.name.charAt(0).toUpperCase()}
+                    </div>
+                    <strong>${s.name}</strong>
+                </div>
+            </td>
+            <td>${s.username}</td>
+            <td>
+                <span class="badge ${isAdmin ? 'bg-danger' : 'bg-info'}">
+                    ${s.role.charAt(0).toUpperCase() + s.role.slice(1)}
+                </span>
+            </td>
+            <td>${s.created_at || ''}</td>
+            <td>
+                <span class="badge ${isActive ? 'bg-success' : 'bg-secondary'}">
+                    ${isActive ? 'Active' : 'Inactive'}
+                </span>
+            </td>
+            <td class="text-end">
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" 
+                            class="btn btn-outline-secondary edit-staff" 
+                            data-staff-id="${s.staff_id}"
+                            data-staff-name="${s.name}"
+                            data-staff-student-id="${s.student_id}"
+                            data-staff-role="${s.role}"
+                            title="Edit Staff">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    ${canDelete ? `<button type="button" 
+                            class="btn btn-outline-danger delete-staff" 
+                            data-staff-id="${s.staff_id}"
+                            data-staff-name="${s.name}"
+                            data-staff-active="${isActive}"
+                            title="${isActive ? 'Deactivate' : 'Permanently Delete'} Staff">
+                        <i class="fas ${isActive ? 'fa-ban' : 'fa-trash'}"></i>
+                    </button>` : ''}
+                </div>
+            </td>
+        </tr>`;
+    }
+    
+    function insertOrUpdateRow(s) {
+        const tbody = document.getElementById('staffTableBody');
+        if (!tbody) return;
+        const existing = document.getElementById(`staff_row_${s.staff_id}`);
+        const temp = document.createElement('tbody');
+        temp.innerHTML = renderStaffRow(s).trim();
+        const fresh = temp.firstElementChild;
+        if (existing) {
+            existing.replaceWith(fresh);
+        } else {
+            const emptyRow = tbody.querySelector('td[colspan]');
+            if (emptyRow) emptyRow.closest('tr').remove();
+            tbody.prepend(fresh);
+        }
+        bindRowHandlers(fresh);
+    }
+    
+    function removeStaffRow(staffId) {
+        const row = document.getElementById(`staff_row_${staffId}`);
+        if (row) {
+            row.style.transition = 'opacity 0.25s ease';
+            row.style.opacity = '0';
+            setTimeout(() => row.remove(), 250);
+        }
+    }
+    
+    function safeHideModal(modalId) {
+        const modalEl = document.getElementById(modalId);
+        if (!modalEl) return;
+        const active = document.activeElement;
+        if (active && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
+        let instance = bootstrap.Modal.getInstance(modalEl);
+        if (!instance) instance = new bootstrap.Modal(modalEl);
+        setTimeout(() => instance.hide(), 0);
+    }
+    
+    // Add Staff Modal - Student ID validation
+    let studentInfoCache = null;
+    const studentIdInput = document.getElementById('add_staff_student_id');
+    const studentInfoDiv = document.getElementById('add_student_info');
+    let studentIdTimeout = null;
+    
+    if (studentIdInput) {
+        studentIdInput.addEventListener('input', function() {
+            clearTimeout(studentIdTimeout);
+            const studentId = this.value.trim();
+            
+            if (!studentId) {
+                studentInfoDiv.classList.add('d-none');
+                studentInfoCache = null;
+                return;
+            }
+            
+            studentIdTimeout = setTimeout(() => {
+                fetch(`/students/api/check/${encodeURIComponent(studentId)}`, {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.exists && data.student) {
+                        studentInfoCache = data.student;
+                        document.getElementById('add_display_name').textContent = data.student.name;
+                        document.getElementById('add_display_course').textContent = data.student.course;
+                        document.getElementById('add_display_department').textContent = data.student.department;
+                        studentInfoDiv.classList.remove('d-none');
+                        studentIdInput.classList.remove('is-invalid');
+                        studentIdInput.classList.add('is-valid');
+                    } else {
+                        studentInfoDiv.classList.add('d-none');
+                        studentInfoCache = null;
+                        studentIdInput.classList.remove('is-valid');
+                        studentIdInput.classList.add('is-invalid');
+                    }
+                })
+                .catch(() => {
+                    studentInfoDiv.classList.add('d-none');
+                    studentInfoCache = null;
+                });
+            }, 500);
+        });
+    }
+    
+    // Add Staff Modal
+    const addFormEl = document.getElementById('addStaffForm');
+    function handleAddSubmit(e) {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const submitBtn = document.getElementById('addStaffSubmit');
+        if (submitBtn) submitBtn.disabled = true;
+        const fd = new FormData();
+        fd.append('student_id', document.getElementById('add_staff_student_id').value);
+        fd.append('password', document.getElementById('add_staff_password').value);
+        fd.append('role', document.getElementById('add_staff_role').value);
+        
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            body: fd
+        })
+        .then(res => {
+            if (res.redirected) { window.location.href = res.url; return null; }
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) return null;
+            return res.json();
+        })
+        .then(data => {
+            const err = document.getElementById('addStaffError');
+            if (!data) {
+                if (err) { err.textContent = 'Unexpected response from server.'; err.classList.remove('d-none'); }
+                return;
+            }
+            if (data.success && data.staff) {
+                insertOrUpdateRow(data.staff);
+                if (addFormEl) addFormEl.reset();
+                safeHideModal('addStaffModal');
+            } else {
+                if (err) { err.textContent = data.message || 'Unable to add staff'; err.classList.remove('d-none'); }
+                else alert(data.message || 'Unable to add staff');
+            }
+        })
+        .catch(err => {
+            const el = document.getElementById('addStaffError');
+            if (el) { el.textContent = 'Network error. Please try again.'; el.classList.remove('d-none'); }
+        })
+        .finally(() => { if (submitBtn) submitBtn.disabled = false; });
+    }
+    
+    if (addFormEl) {
+        addFormEl.addEventListener('submit', handleAddSubmit);
+        const addBtn = document.getElementById('addStaffSubmit');
+        if (addBtn) addBtn.addEventListener('click', function(){ addFormEl.dispatchEvent(new Event('submit', { cancelable: true })); });
+        const addModalEl = document.getElementById('addStaffModal');
+        if (addModalEl) {
+            addModalEl.addEventListener('show.bs.modal', () => { 
+                const e = document.getElementById('addStaffError'); 
+                if (e) e.classList.add('d-none');
+                const s = document.getElementById('addStaffSuccess');
+                if (s) s.classList.add('d-none');
+                if (studentInfoDiv) studentInfoDiv.classList.add('d-none');
+                studentInfoCache = null;
+                addFormEl.reset();
+                if (studentIdInput) {
+                    studentIdInput.classList.remove('is-valid', 'is-invalid');
+                }
+            });
+            addModalEl.addEventListener('hidden.bs.modal', () => { 
+                const e = document.getElementById('addStaffError'); 
+                if (e) e.classList.add('d-none');
+                const s = document.getElementById('addStaffSuccess');
+                if (s) s.classList.add('d-none');
+                if (studentInfoDiv) studentInfoDiv.classList.add('d-none');
+                studentInfoCache = null;
+                addFormEl.reset();
+                if (studentIdInput) {
+                    studentIdInput.classList.remove('is-valid', 'is-invalid');
+                }
+            });
+        }
+    }
+    
+    // Edit Staff Modal
+    function showEditModal(btn) {
+        const staffId = btn.dataset.staffId;
+        const staffName = btn.dataset.staffName;
+        const staffStudentId = btn.dataset.staffStudentId;
+        const staffRole = btn.dataset.staffRole;
+        
+        document.getElementById('edit_staff_id').value = staffId;
+        document.getElementById('edit_staff_student_id').value = staffStudentId || staffName; // fallback to username
+        document.getElementById('edit_staff_name').value = staffName;
+        document.getElementById('edit_staff_password').value = '';
+        document.getElementById('edit_staff_role').value = staffRole;
+        document.getElementById('editStaffForm').action = `/staff/edit/${staffId}`;
+        
+        new bootstrap.Modal(document.getElementById('editStaffModal')).show();
+    }
+    
+    const editFormEl = document.getElementById('editStaffForm');
+    function handleEditSubmit(e) {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const submitBtn = document.getElementById('editStaffSubmit');
+        if (submitBtn) submitBtn.disabled = true;
+        const fd = new FormData();
+        fd.append('password', document.getElementById('edit_staff_password').value);
+        fd.append('role', document.getElementById('edit_staff_role').value);
+        
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            body: fd
+        })
+        .then(res => {
+            if (res.redirected) { window.location.href = res.url; return null; }
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) return null;
+            return res.json();
+        })
+        .then(data => {
+            if (!data) {
+                alert('Unexpected response from server.');
+                return;
+            }
+            if (data.success && data.staff) {
+                insertOrUpdateRow(data.staff);
+                safeHideModal('editStaffModal');
+            } else {
+                alert(data.message || 'Unable to update staff');
+            }
+        })
+        .catch(err => {
+            alert('Network error. Please try again.');
+        })
+        .finally(() => { if (submitBtn) submitBtn.disabled = false; });
+    }
+    
+    if (editFormEl) {
+        editFormEl.addEventListener('submit', handleEditSubmit);
+        const editBtn = document.getElementById('editStaffSubmit');
+        if (editBtn) editBtn.addEventListener('click', function(){ editFormEl.dispatchEvent(new Event('submit', { cancelable: true })); });
+    }
+    
+    // Delete Staff
+    function handleDelete(btn) {
+        const staffId = btn.dataset.staffId;
+        const staffName = btn.dataset.staffName;
+        const isActive = btn.dataset.staffActive === 'True';
+        
+        let confirmMsg;
+        if (isActive) {
+            confirmMsg = `Are you sure you want to deactivate "${staffName}"?\n\nThey will not be able to log in, but can be reactivated later.`;
+        } else {
+            confirmMsg = `⚠️ PERMANENT DELETE ⚠️\n\nAre you sure you want to permanently delete "${staffName}"?\n\nThis action CANNOT be undone!`;
+        }
+        
+        if (!confirm(confirmMsg)) return;
+        
+        fetch(`/staff/delete/${staffId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin'
+        })
+        .then(res => {
+            if (res.redirected) { window.location.href = res.url; return null; }
+            return res.json();
+        })
+        .then(data => {
+            if (!data) return;
+            if (data.success) {
+                // If permanently deleted, remove row. If deactivated, update via socket
+                if (!isActive) {
+                    removeStaffRow(staffId);
+                }
+            } else {
+                alert(data.message || 'Error deleting staff');
+            }
+        })
+        .catch(() => alert('An error occurred while deleting the staff.'));
+    }
+    
+    // Bind handlers to existing rows
+    function bindRowHandlers(row) {
+        const editBtn = row.querySelector('.edit-staff');
+        if (editBtn) editBtn.addEventListener('click', function() { showEditModal(this); });
+        const deleteBtn = row.querySelector('.delete-staff');
+        if (deleteBtn) deleteBtn.addEventListener('click', function() { handleDelete(this); });
+    }
+    
+    document.querySelectorAll('.staff-row').forEach(row => bindRowHandlers(row));
+    
+    // Auto-submit form on filter change
+    document.querySelectorAll('select[name="role"], select[name="status"]').forEach(function(select) {
+        select.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initStaffPage);
+} else {
+    initStaffPage();
+}
+</script>
+{% endblock %}

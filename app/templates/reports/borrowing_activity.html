@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Borrowing Activity - LCMS{% endblock %}
+{% block page_title %}Monthly Borrowing Activity{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+  <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-2">
+    <form class="d-flex align-items-end gap-2" method="get">
+      <div>
+        <label for="month" class="form-label mb-1">Month</label>
+        <input id="month" name="month" type="month" class="form-control" value="{{ month }}">
+      </div>
+      <div>
+        <label for="top" class="form-label mb-1">Top N</label>
+        <input id="top" name="top" type="number" class="form-control" min="1" step="1" value="{{ top }}">
+      </div>
+      <div class="pb-1">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-sync me-2"></i>Apply</button>
+      </div>
+    </form>
+    <div class="text-muted small">
+      Range: {{ start_date }} to {{ end_date }} (UTC)
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Total Borrowed</div>
+        <div class="display-6 fw-bold text-primary">{{ stats.total_borrowed }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Returned</div>
+        <div class="display-6 fw-bold text-success">{{ stats.total_returned }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Overdue (Active)</div>
+        <div class="display-6 fw-bold text-danger">{{ stats.total_overdue }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Fines Total</div>
+        <div class="display-6 fw-bold">₱{{ '%.2f'|format(stats.total_fines or 0) }}</div>
+        <div class="text-muted small">Return rate: {{ '%.1f'|format(stats.return_rate) }}%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-light fw-semibold">Daily Borrows</div>
+      <div class="card-body">
+        {% if daily_series %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th>Date</th><th class="text-end">Borrows</th></tr>
+            </thead>
+            <tbody>
+              {% for d in daily_series %}
+              <tr>
+                <td>{{ d.date }}</td>
+                <td class="text-end">{{ d.count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="text-muted">No activity for this month.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-light fw-semibold">Top Students</div>
+      <div class="card-body">
+        {% if top_students %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Student</th><th class="text-end">Borrows</th></tr></thead>
+            <tbody>
+              {% for sid, name, count in top_students %}
+              <tr>
+                <td><div class="fw-medium">{{ name }}</div><div class="text-muted small">{{ sid }}</div></td>
+                <td class="text-end">{{ count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="text-muted">No data.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-light fw-semibold">Top Books</div>
+      <div class="card-body">
+        {% if top_books %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Book</th><th class="text-end">Borrows</th></tr></thead>
+            <tbody>
+              {% for bid, title, author, count in top_books %}
+              <tr>
+                <td><div class="fw-medium">{{ title }}</div><div class="text-muted small">{{ author }}</div></td>
+                <td class="text-end">{{ count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="text-muted">No data.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-light fw-semibold">Top Staff</div>
+      <div class="card-body">
+        {% if top_staff %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Staff</th><th class="text-end">Borrows</th></tr></thead>
+            <tbody>
+              {% for sid, name, count in top_staff %}
+              <tr>
+                <td><div class="fw-medium">{{ name }}</div><div class="text-muted small">{{ sid }}</div></td>
+                <td class="text-end">{{ count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="text-muted">No data.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

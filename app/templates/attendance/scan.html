@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Scanner - LCMS{% endblock %}
+{% block page_title %}Attendance Scanner{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-12">
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div class="fw-semibold text-primary"><i class="fas fa-qrcode me-2"></i>Scan Student ID</div>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('attendance.list_sessions') }}">
+          <i class="fas fa-list me-1"></i> Sessions
+        </a>
+      </div>
+      <div class="card-body">
+        <form class="row g-3 align-items-end" onsubmit="return false;">
+          <div class="col-md-5">
+            <label class="form-label fw-medium" for="sessionSelect">Attendance Session</label>
+            <select id="sessionSelect" class="form-select">
+              {% for s in sessions %}
+                <option value="{{ s.id }}" {% if s.id == current.id %}selected{% endif %}>{{ s.display_title() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label fw-medium" for="scanInput">Student ID</label>
+            <input type="text" id="scanInput" class="form-control form-control-lg" placeholder="Focus here and scan student ID" autocomplete="off">
+          </div>
+          <div class="col-md-2">
+            <button id="submitBtn" class="btn btn-primary btn-lg w-100">
+              <i class="fas fa-sign-in-alt me-2"></i>Time In
+            </button>
+          </div>
+          <div class="col-12">
+            <div id="scanError" class="alert alert-danger d-none" role="alert"></div>
+            <div id="scanInfo" class="text-success small"></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 text-primary"><i class="fas fa-users me-2"></i>Recent Records</h5>
+        <small class="text-muted">Session: <span id="sessionLabel">{{ current.display_title() }}</span></small>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+              <tr>
+                <th style="width: 140px;">Time In</th>
+                <th>Student</th>
+                <th>Student ID</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody">
+              {% if records %}
+                {% for r in records %}
+                <tr data-id="{{ r.id }}">
+                  <td>{{ r.time_in.strftime('%H:%M') }}</td>
+                  <td>{{ r.student.name if r.student else r.student_id }}</td>
+                  <td>{{ r.student_id }}</td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="3" class="text-center text-muted py-4">No records yet.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const TIMEIN_URL = (sid) => `/attendance/${sid}/time-in`;
+  const PROFILE_URL = (studId) => `/attendance/student-profile/${encodeURIComponent(studId)}`;
+
+  const sessionSelect = document.getElementById('sessionSelect');
+  const scanInput = document.getElementById('scanInput');
+  const submitBtn = document.getElementById('submitBtn');
+  const scanError = document.getElementById('scanError');
+  const scanInfo = document.getElementById('scanInfo');
+  const recordsBody = document.getElementById('recordsBody');
+  const sessionLabel = document.getElementById('sessionLabel');
+
+  function setError(msg){
+    scanError.textContent = msg || 'An error occurred.';
+    scanError.classList.remove('d-none');
+  }
+  function clearError(){
+    scanError.classList.add('d-none');
+    scanError.textContent = '';
+  }
+  function info(msg){
+    scanInfo.textContent = msg || '';
+    if (msg) setTimeout(()=> scanInfo.textContent = '', 1500);
+  }
+  function prependRow(a){
+    const empty = recordsBody.querySelector('td[colspan]');
+    if (empty) empty.closest('tr').remove();
+    const tr = document.createElement('tr');
+    tr.dataset.id = a.id;
+    tr.innerHTML = `<td>${a.time_in}</td><td>${a.student_name || a.student_id}</td><td>${a.student_id}</td>`;
+    recordsBody.prepend(tr);
+  }
+
+  function doTimeIn(){
+    clearError();
+    const sid = (scanInput.value || '').trim();
+    const sessId = Number(sessionSelect.value);
+    if (!sid){ setError('Please scan a Student ID.'); return; }
+
+    // Optional: pull profile for quick feedback
+    fetch(PROFILE_URL(sid), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+      .then(r=>r.json()).then(data=>{
+        if (data && data.success){
+          info(`Student: ${data.student.name} (${data.student.student_id})`);
+        }
+      }).catch(()=>{});
+
+    const fd = new FormData();
+    fd.append('student_id', sid);
+    submitBtn.disabled = true;
+    fetch(TIMEIN_URL(sessId), { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd })
+      .then(r=>r.json())
+      .then(data=>{
+        if (data.success && data.attendance){
+          prependRow(data.attendance);
+          scanInput.value = '';
+          scanInput.focus();
+        } else {
+          setError(data.message || 'Unable to time-in.');
+        }
+      })
+      .catch(()=> setError('Network error. Please try again.'))
+      .finally(()=> submitBtn.disabled = false);
+  }
+
+  submitBtn.addEventListener('click', doTimeIn);
+  scanInput.addEventListener('keydown', e=>{ if (e.key === 'Enter'){ e.preventDefault(); doTimeIn(); }});
+
+  sessionSelect.addEventListener('change', ()=>{
+    // Navigate to same page with selected session id
+    const id = sessionSelect.value;
+    const url = new URL(window.location.href);
+    url.searchParams.set('session_id', id);
+    window.location.href = url.toString();
+  });
+
+  // Socket realtime: only for selected session
+  try {
+    const socket = io();
+    socket.emit('join_attendance');
+    socket.on('attendance_timed_in', function(data){
+      const sessId = Number(sessionSelect.value);
+      if (Number(data.session_id) === sessId) prependRow(data);
+    });
+  } catch {}
+
+  // Autofocus
+  setTimeout(()=> scanInput && scanInput.focus(), 50);
+})();
+</script>
+{% endblock %}
