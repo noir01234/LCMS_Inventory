@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Students - LCMS{% endblock %}
-{% block page_title %}Student Management{% endblock %}
+{% block page_title %}Students{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -9,15 +9,15 @@
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <h1 class="h3 mb-2 text-dark fw-bold">
-                    <i class="fas fa-user-graduate me-2 text-success"></i>
-                    Student Database
+                    <i class="fas fa-user-graduate me-2 text-primary"></i>
+                    Student Directory
                 </h1>
-                <p class="text-muted mb-0">Manage student registrations and information</p>
+                <p class="text-muted mb-0">Manage registered students</p>
             </div>
-            <div>
-                {% if current_user.is_admin() %}
-                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addStudentModal">
-                    <i class="fas fa-user-plus me-2"></i>Add New Student
+            <div class="d-flex gap-2">
+                {% if current_user.can_manage_students() %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+                    <i class="fas fa-plus-circle me-2"></i>Add Student
                 </button>
                 {% endif %}
             </div>
@@ -25,332 +25,152 @@
     </div>
 </div>
 
-<!-- Search Section -->
+<!-- Live Search Section -->
 <div class="card mb-4">
     <div class="card-body">
-        <form method="GET" class="row g-3" id="searchForm">
-            <div class="col-md-4">
-                <label class="form-label fw-medium">Search Students</label>
-                <div class="input-group">
-                    <span class="input-group-text">
-                        <i class="fas fa-search"></i>
-                    </span>
-                    <input type="text" 
-                           class="form-control" 
-                           name="search" 
-                           value="{{ search }}" 
-                           placeholder="Name, ID, or contact number...">
-                </div>
+        <div class="row g-3">
+            <div class="col-12">
+                <label for="liveSearch" class="form-label fw-medium">
+                    <i class="fas fa-search me-2"></i>Live Search
+                </label>
+                <input type="text" class="form-control form-control-lg" id="liveSearch" 
+                       placeholder="Type to search by Student ID, Name, Course, or Department..." 
+                       autocomplete="off">
+                <small class="text-muted">Results update as you type</small>
             </div>
-            <div class="col-md-3">
-                <label class="form-label fw-medium">Course</label>
-                <select class="form-select" name="course">
-                    <option value="">All Courses</option>
-                    {% for course in courses %}
-                    <option value="{{ course }}" {% if course == selected_course %}selected{% endif %}>{{ course }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label fw-medium">Status</label>
-                <select class="form-select" name="status">
-                    <option value="active" {% if selected_status == 'active' %}selected{% endif %}>
-                        <i class="fas fa-user-check"></i> Active Students
-                    </option>
-                    <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>
-                        <i class="fas fa-user-slash"></i> Inactive Students
-                    </option>
-                    <option value="all" {% if selected_status == 'all' %}selected{% endif %}>
-                        <i class="fas fa-users"></i> All Students
-                    </option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-medium">&nbsp;</label>
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-filter me-1"></i>Filter
-                    </button>
-                </div>
-            </div>
-        </form>
+        </div>
     </div>
 </div>
 
 <!-- Students Table -->
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">
-            <i class="fas fa-list me-2"></i>Students List
-        </h5>
-        <small class="text-muted">
-            Showing {{ students.items|length }} of {{ students.total }} students
-        </small>
+        <h5 class="mb-0"><i class="fas fa-users me-2"></i>Student Records</h5>
+        <small class="text-muted">Showing {{ students.items|length }} of {{ students.total }} students</small>
     </div>
     <div class="card-body p-0">
-        {% if students.items %}
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Student Information</th>
-                        <th>Course & Department</th>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Course</th>
+                        <th>Department</th>
+                        <th>Contact</th>
                         <th>Status</th>
-                        <th>Borrowing Info</th>
-                        {% if current_user.is_admin() %}
-                        <th>Actions</th>
-                        {% endif %}
+                        <th>Added</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
-                    {% for student in students.items %}
-                    <tr class="student-row" data-student-id="{{ student.student_id }}" data-is-active="{{ 'true' if student.is_active else 'false' }}">
-                        <td>
-                            <div class="d-flex align-items-start">
-                                <div class="student-avatar me-3">
-                                    <div class="avatar-circle">
-                                        {{ student.first_name[0]|upper }}{{ student.last_name[0]|upper }}
-                                    </div>
+                <tbody id="studentsTableBody">
+                    {% if students.items %}
+                        {% for s in students.items %}
+                        <tr class="student-row" id="student_row_{{ s.student_id }}" data-student-id="{{ s.student_id }}">
+                            <td><span class="badge bg-secondary">{{ s.student_id }}</span></td>
+                            <td><strong>{{ s.name }}</strong></td>
+                            <td>{{ s.course }}</td>
+                            <td>{{ s.department }}</td>
+                            <td>{{ s.contact_no or '-' }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if s.is_active else 'danger' }}">
+                                    {{ 'Active' if s.is_active else 'Inactive' }}
+                                </span>
+                            </td>
+                            <td>{{ s.created_at.strftime('%b %d, %Y') if s.created_at else 'N/A' }}</td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <a href="{{ url_for('students.view_student', student_id=s.student_id) }}" 
+                                       class="btn btn-outline-info"
+                                       title="View Profile">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    {% if current_user.can_manage_students() %}
+                                    <button type="button" class="btn btn-outline-secondary edit-student-btn" 
+                                            data-id="{{ s.student_id }}"
+                                            data-name="{{ s.name }}"
+                                            data-course="{{ s.course }}"
+                                            data-department="{{ s.department }}"
+                                            data-contact="{{ s.contact_no or '' }}"
+                                            title="Edit Student">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger delete-student" 
+                                            data-student-id="{{ s.student_id }}"
+                                            data-student-name="{{ s.name }}"
+                                            title="Delete Student">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    {% endif %}
                                 </div>
-                                <div>
-                                    <div class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-                                        <a href="{{ url_for('students.view_student', student_id=student.student_id) }}" class="text-decoration-none">
-                                            {{ student.first_name }} {{ student.last_name }}
-                                        </a>
-                                        {% if student.is_staff %}
-                                        <span class="badge bg-info text-dark" title="Library Staff">
-                                            <i class="fas fa-id-badge me-1"></i>Staff
-                                        </span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="text-muted small mb-1">ID: {{ student.student_id }}</div>
-                                    <div class="text-muted small">
-                                        Registered: {{ student.created_at.strftime('%b %d, %Y') if student.created_at else 'N/A' }}
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="fw-medium text-dark">{{ student.course }}</div>
-                            <div class="text-muted small">{{ student.department }}</div>
-                            {% if student.contact_no %}
-                            <div class="text-muted small"><i class="fas fa-phone me-1"></i>{{ student.contact_no }}</div>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if student.is_active %}
-                                <span class="badge bg-success">Active</span>
-                            {% else %}
-                                <span class="badge bg-secondary">Inactive</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <div class="d-flex align-items-center">
-                                <div class="borrowing-indicator me-2 
-                                    {% if student.active_borrowings > 0 %}bg-warning{% else %}bg-success{% endif %}">
-                                </div>
-                                <div>
-                                    <div class="fw-medium">{{ student.active_borrowings }} Active</div>
-                                    <small class="text-muted">{{ student.total_borrowings }} Total</small>
-                                </div>
-                            </div>
-                        </td>
-                        {% if current_user.is_admin() %}
-                        <td>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button type="button" 
-                                        class="btn btn-outline-info view-student" 
-                                        data-student-id="{{ student.student_id }}"
-                                        data-student-name="{{ student.first_name }} {{ student.last_name }}"
-                                        data-student-course="{{ student.course }}"
-                                        data-student-department="{{ student.department }}"
-                                        data-student-contact="{{ student.contact_no or '' }}"
-                                        data-student-registered="{{ student.created_at.strftime('%B %d, %Y') if student.created_at else 'N/A' }}"
-                                        data-student-active="{{ student.active_borrowings }}"
-                                        data-student-total="{{ student.total_borrowings }}"
-                                        data-bs-toggle="tooltip" 
-                                        title="View Details">
-                                    <i class="fas fa-eye"></i>
-                                </button>
-                                <button type="button" 
-                                        class="btn btn-outline-primary edit-student" 
-                                        data-student-id="{{ student.student_id }}"
-                                        data-student-fname="{{ student.first_name }}"
-                                        data-student-lname="{{ student.last_name }}"
-                                        data-student-course="{{ student.course }}"
-                                        data-student-department="{{ student.department }}"
-                                        data-student-contact="{{ student.contact_no or '' }}"
-                                        data-bs-toggle="tooltip" 
-                                        title="Edit Student">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                                <button type="button" 
-                                        class="btn btn-outline-{% if student.is_active %}secondary{% else %}success{% endif %} toggle-status" 
-                                        data-student-id="{{ student.student_id }}"
-                                        data-student-name="{{ student.first_name }} {{ student.last_name }}"
-                                        data-student-active="{{ student.is_active }}"
-                                        data-bs-toggle="tooltip" 
-                                        title="{% if student.is_active %}Deactivate{% else %}Activate{% endif %} Student">
-                                    <i class="fas fa-{% if student.is_active %}user-slash{% else %}user-check{% endif %}"></i>
-                                </button>
-                            </div>
-                        </td>
-                        {% endif %}
-                    </tr>
-                    {% endfor %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-5">
+                                <i class="fas fa-user-graduate fa-3x mb-3"></i>
+                                <div>No students found</div>
+                            </td>
+                        </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
-        {% else %}
-        <div class="text-center py-5">
-            <i class="fas fa-users fa-4x text-muted mb-4"></i>
-            <h5 class="text-muted">No students found</h5>
-            <p class="text-muted mb-4">
-                {% if search %}
-                No students match your search criteria.
-                {% else %}
-                No students registered yet. Start by adding some students.
-                {% endif %}
-            </p>
-            {% if current_user.is_admin() %}
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addStudentModal">
-                <i class="fas fa-user-plus me-2"></i>Add First Student
-            </button>
-            {% endif %}
-        </div>
-        {% endif %}
     </div>
 </div>
 
-<!-- Pagination -->
-{% if students.pages > 1 %}
-<nav aria-label="Students pagination" class="mt-4">
-    <ul class="pagination justify-content-center">
-        {% if students.has_prev %}
-        <li class="page-item">
-            <a class="page-link" href="{{ url_for('students.list_students', page=students.prev_num, search=search, status=status) }}">
-                <i class="fas fa-chevron-left"></i> Previous
-            </a>
-        </li>
-        {% endif %}
-        
-        {% for page_num in students.iter_pages() %}
-            {% if page_num %}
-                {% if page_num != students.page %}
-                <li class="page-item">
-                    <a class="page-link" href="{{ url_for('students.list_students', page=page_num, search=search, status=status) }}">
-                        {{ page_num }}
-                    </a>
-                </li>
-                {% else %}
-                <li class="page-item active">
-                    <span class="page-link">{{ page_num }}</span>
-                </li>
-                {% endif %}
-            {% else %}
-            <li class="page-item disabled">
-                <span class="page-link">…</span>
-            </li>
-            {% endif %}
-        {% endfor %}
-        
-        {% if students.has_next %}
-        <li class="page-item">
-            <a class="page-link" href="{{ url_for('students.list_students', page=students.next_num, search=search, status=status) }}">
-                Next <i class="fas fa-chevron-right"></i>
-            </a>
-        </li>
-        {% endif %}
-    </ul>
-</nav>
-{% endif %}
-
 <!-- Add Student Modal -->
 <div class="modal fade" id="addStudentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-user-plus me-2"></i>Add New Student
-                </h5>
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Add New Student</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="addStudentForm" action="{{ url_for('students.add_student') }}" method="POST">
-                <div class="modal-body">
+            <form action="{{ url_for('students.add_student') }}" method="POST">
+                <div class="modal-body p-4">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="add_student_id" class="form-label fw-medium">Student ID *</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="add_student_id" 
-                                   name="student_id" 
-                                   placeholder="e.g., 2024-001"
-                                   required>
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-id-card text-primary me-2"></i>Student ID *
+                            </label>
+                            <input type="text" class="form-control" name="student_id" required>
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="add_first_name" class="form-label fw-medium">First Name *</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="add_first_name" 
-                                   name="first_name" 
-                                   placeholder="Enter first name"
-                                   required>
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-user text-primary me-2"></i>Full Name *
+                            </label>
+                            <input type="text" class="form-control" name="name" required>
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="add_last_name" class="form-label fw-medium">Last Name *</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="add_last_name" 
-                                   name="last_name" 
-                                   placeholder="Enter last name"
-                                   required>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <label for="add_course" class="form-label fw-medium">Course *</label>
-                            <select class="form-select" 
-                                    id="add_course" 
-                                    name="course"
-                                    required>
-                                <option value="">Select Course</option>
-                                <option value="BSBA">BSBA - Business Administration</option>
-                                <option value="BSCS">BSCS - Computer Science</option>
-                                <option value="BSIT">BSIT - Information Technology</option>
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-graduation-cap text-primary me-2"></i>Course *
+                            </label>
+                            <select class="form-select" name="course" id="add_course" required>
+                                <option value="">-- Select Course --</option>
+                                <option value="BSCS">BSCS</option>
+                                <option value="BSIT">BSIT</option>
+                                <option value="BSBA">BSBA</option>
                             </select>
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="add_department" class="form-label fw-medium">Department</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="add_department" 
-                                   name="department" 
-                                   readonly
-                                   placeholder="Auto-filled based on course">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-building text-primary me-2"></i>Department *
+                            </label>
+                            <input type="text" class="form-control" name="department" id="add_department" readonly required>
                         </div>
-                        
-                        <div class="col-md-6">
-                            <label for="add_contact_no" class="form-label fw-medium">Contact Number</label>
-                            <input type="tel" 
-                                   class="form-control" 
-                                   id="add_contact_no" 
-                                   name="contact_no" 
-                                   placeholder="e.g., +63 912 345 6789">
+                        <div class="col-md-12">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-phone text-primary me-2"></i>Contact Number
+                            </label>
+                            <input type="text" class="form-control" name="contact_no">
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-2"></i>Cancel
-                    </button>
-                    <button type="submit" class="btn btn-success" onclick="this.form.submit(); return false;">
-                        <i class="fas fa-save me-2"></i>Add Student (Direct)
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-save me-2"></i>Add Student (AJAX)
-                    </button>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Student</button>
                 </div>
             </form>
         </div>
@@ -359,810 +179,330 @@
 
 <!-- Edit Student Modal -->
 <div class="modal fade" id="editStudentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-warning text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-edit me-2"></i>Edit Student
-                </h5>
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Student</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="editStudentForm">
-                <div class="modal-body">
+            <form id="editForm" method="POST" action="">
+                <div class="modal-body p-4">
+                    <div class="alert alert-info mb-3">
+                        <strong>Student ID:</strong> <span id="edit_display_id">Loading...</span>
+                    </div>
+                    <input type="hidden" name="student_id" id="edit_id">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="edit_student_id" class="form-label fw-medium">Student ID</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="edit_student_id" 
-                                   name="student_id" 
-                                   readonly>
+                            <label class="form-label fw-medium">Full Name *</label>
+                            <input type="text" class="form-control" name="name" id="edit_name" required>
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="edit_first_name" class="form-label fw-medium">First Name *</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="edit_first_name" 
-                                   name="first_name" 
-                                   required>
+                            <label class="form-label fw-medium">Contact Number</label>
+                            <input type="text" class="form-control" name="contact_no" id="edit_contact">
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="edit_last_name" class="form-label fw-medium">Last Name *</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="edit_last_name" 
-                                   name="last_name" 
-                                   required>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <label for="edit_course" class="form-label fw-medium">Course *</label>
-                            <select class="form-select" 
-                                    id="edit_course" 
-                                    name="course"
-                                    required>
-                                <option value="">Select Course</option>
-                                <option value="BSBA">BSBA - Business Administration</option>
-                                <option value="BSCS">BSCS - Computer Science</option>
-                                <option value="BSIT">BSIT - Information Technology</option>
+                            <label class="form-label fw-medium">Course *</label>
+                            <select class="form-select" name="course" id="edit_course" required>
+                                <option value="">-- Select Course --</option>
+                                <option value="BSCS">BSCS</option>
+                                <option value="BSIT">BSIT</option>
+                                <option value="BSBA">BSBA</option>
                             </select>
                         </div>
-                        
                         <div class="col-md-6">
-                            <label for="edit_department" class="form-label fw-medium">Department</label>
-                            <input type="text" 
-                                   class="form-control" 
-                                   id="edit_department" 
-                                   name="department" 
-                                   readonly
-                                   placeholder="Auto-filled based on course">
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <label for="edit_contact_no" class="form-label fw-medium">Contact Number</label>
-                            <input type="tel" 
-                                   class="form-control" 
-                                   id="edit_contact_no" 
-                                   name="contact_no">
+                            <label class="form-label fw-medium">Department *</label>
+                            <input type="text" class="form-control" name="department" id="edit_department" required>
+                            <small class="text-muted">Auto-filled based on course</small>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-2"></i>Cancel
-                    </button>
-                    <button type="submit" class="btn btn-warning text-white">
-                        <i class="fas fa-save me-2"></i>Update Student
-                    </button>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white">Update Student</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- View Student Modal -->
-<div class="modal fade" id="viewStudentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-info text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-eye me-2"></i>Student Details
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <strong>Student ID:</strong>
-                        <p id="view_student_id" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-6">
-                        <strong>Full Name:</strong>
-                        <p id="view_student_name" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-6">
-                        <strong>Course:</strong>
-                        <p id="view_student_course" class="mb-2"></p>
-                    </div>
-                    <div class="col-12">
-                        <strong>Department:</strong>
-                        <p id="view_student_department" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-6">
-                        <strong>Contact Number:</strong>
-                        <p id="view_student_contact" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-4">
-                        <strong>Registration Date:</strong>
-                        <p id="view_student_registered" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-4">
-                        <strong>Active Borrowings:</strong>
-                        <p id="view_student_active" class="mb-2"></p>
-                    </div>
-                    <div class="col-md-4">
-                        <strong>Total Borrowings:</strong>
-                        <p id="view_student_total" class="mb-2"></p>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body text-center p-5">
+                <i class="fas fa-check-circle fa-5x text-success mb-3"></i>
+                <h4 class="mb-3 fw-bold text-success" id="successTitle">Success!</h4>
+                <p class="text-muted mb-4" id="successMessage">Operation completed successfully.</p>
+                <button type="button" class="btn btn-success px-4" data-bs-dismiss="modal">OK</button>
             </div>
         </div>
     </div>
 </div>
 
-<style>
-.student-avatar {
-    width: 50px;
-    height: 50px;
-}
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body text-center p-5">
+                <i class="fas fa-exclamation-triangle fa-5x text-warning mb-3"></i>
+                <h4 class="mb-3 fw-bold">Confirm Deletion</h4>
+                <p class="text-muted mb-2">Are you sure you want to delete this student?</p>
+                <p class="mb-4"><strong id="deleteStudentName" class="text-danger"></strong></p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger px-4" id="confirmDeleteBtn">Yes, Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-.avatar-circle {
-    width: 50px;
-    height: 50px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-weight: bold;
-    font-size: 0.9rem;
-}
-
-.borrowing-indicator {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-}
-
-.student-row {
-    transition: all 0.2s ease;
-}
-
-.student-row:hover {
-    background-color: rgba(16, 185, 129, 0.02);
-}
-
-.btn-group-sm .btn {
-    padding: 0.25rem 0.5rem;
-}
-</style>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize Socket.IO connection
-    const socket = io();
+    // Live Search Functionality
+    const liveSearchInput = document.getElementById('liveSearch');
+    const studentsTableBody = document.getElementById('studentsTableBody');
     
-    // Join the students room for real-time updates
-    socket.emit('join_students');
-    
-    // Handle real-time student addition
-    socket.on('student_added', function(data) {
-        console.log('New student added:', data);
-        addStudentToTable(data);
-        showNotification('New student ' + (data.name || data.first_name + ' ' + data.last_name) + ' has been added!', 'success');
-    });
-    
-    // Handle real-time student updates
-    socket.on('student_updated', function(data) {
-        console.log('Student updated:', data);
-        
-        // Capture previous state if row is present
-        const row = document.querySelector('tr[data-student-id="' + data.student_id + '"]');
-        const prevActive = row ? (row.getAttribute('data-is-active') === 'true') : null;
-        
-        // Apply DOM updates/removal
-        updateStudentInTable(data);
-        
-        // Determine if the row was removed due to filter
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentStatusFilter = urlParams.get('status') || 'active';
-        const removedFromView = (currentStatusFilter === 'active' && !data.is_active) ||
-                                (currentStatusFilter === 'inactive' && data.is_active);
-        
-        // Suppress toast if:
-        // - the update caused removal from this filtered view, or
-        // - it's an activation transition (prev inactive -> now active)
-        const becameActive = (prevActive === false && data.is_active === true);
-        if (removedFromView || becameActive) return;
-        
-        showNotification('Student ' + (data.name || data.first_name + ' ' + data.last_name) + ' has been updated!', 'info');
-    });
-    
-    // Handle real-time student deletion
-    socket.on('student_deleted', function(data) {
-        console.log('Student deleted:', data.student_id);
-        removeStudentFromTable(data.student_id);
-        showNotification('Student has been removed!', 'warning');
-    });
-    
-    // Connection events
-    socket.on('connect', function() {
-        console.log('Connected to server via Socket.IO');
-    });
-    
-    socket.on('disconnect', function() {
-        console.log('Disconnected from server');
-    });
-    // Initialize tooltips
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-
-    // View Student Modal (Using Event Delegation)
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest('.view-student')) return;
-        
-        const btn = e.target.closest('.view-student');
-        document.getElementById('view_student_id').textContent = btn.dataset.studentId;
-        document.getElementById('view_student_name').textContent = btn.dataset.studentName;
-        document.getElementById('view_student_course').textContent = btn.dataset.studentCourse;
-        document.getElementById('view_student_department').textContent = btn.dataset.studentDepartment;
-        document.getElementById('view_student_contact').textContent = btn.dataset.studentContact || 'N/A';
-        document.getElementById('view_student_registered').textContent = btn.dataset.studentRegistered;
-        document.getElementById('view_student_active').textContent = btn.dataset.studentActive;
-        document.getElementById('view_student_total').textContent = btn.dataset.studentTotal;
-        
-        const viewModal = document.getElementById('viewStudentModal');
-        const modal = new bootstrap.Modal(viewModal);
-        modal.show();
-    });
-
-    // Edit Student Modal
-    document.querySelectorAll('.edit-student').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            document.getElementById('edit_student_id').value = this.dataset.studentId;
-            document.getElementById('edit_first_name').value = this.dataset.studentFname;
-            document.getElementById('edit_last_name').value = this.dataset.studentLname;
-            document.getElementById('edit_course').value = this.dataset.studentCourse;
-            document.getElementById('edit_department').value = this.dataset.studentDepartment;
-            document.getElementById('edit_contact_no').value = this.dataset.studentContact;
+    if (liveSearchInput) {
+        liveSearchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase().trim();
+            const rows = studentsTableBody.querySelectorAll('tr.student-row');
+            let visibleCount = 0;
             
-            document.getElementById('editStudentForm').action = '/students/edit/' + this.dataset.studentId;
-            const editModal = document.getElementById('editStudentModal');
-            const modal = new bootstrap.Modal(editModal);
-            modal.show();
+            rows.forEach(row => {
+                const studentId = row.querySelector('td:nth-child(1)').textContent.toLowerCase();
+                const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+                const course = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+                const department = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
+                
+                const matches = studentId.includes(searchTerm) || 
+                               name.includes(searchTerm) || 
+                               course.includes(searchTerm) || 
+                               department.includes(searchTerm);
+                
+                if (matches || searchTerm === '') {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            // Show/hide "no results" message
+            let noResultsRow = document.getElementById('noResultsRow');
+            if (visibleCount === 0 && searchTerm !== '') {
+                if (!noResultsRow) {
+                    noResultsRow = document.createElement('tr');
+                    noResultsRow.id = 'noResultsRow';
+                    noResultsRow.innerHTML = `
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="fas fa-search fa-3x mb-3"></i>
+                            <div>No students found matching "${searchTerm}"</div>
+                        </td>
+                    `;
+                    studentsTableBody.appendChild(noResultsRow);
+                }
+            } else if (noResultsRow) {
+                noResultsRow.remove();
+            }
         });
-    });
-
-    // Auto-fill department based on course selection
-    function updateDepartment(courseSelect, departmentInput) {
-        const departmentMap = {
-            'BSBA': 'Business Education Department (BED)',
-            'BSCS': 'Computer Education Department (CED)',
-            'BSIT': 'Computer Education Department (CED)'
-        };
-        departmentInput.value = departmentMap[courseSelect.value] || '';
+        
+        // Clear search on Escape key
+        liveSearchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                this.value = '';
+                this.dispatchEvent(new Event('input'));
+            }
+        });
     }
-
-    // Add course change listeners
+    
+    // Auto-set department based on course (Add)
     document.getElementById('add_course').addEventListener('change', function() {
-        updateDepartment(this, document.getElementById('add_department'));
+        const dept = (this.value === 'BSIT' || this.value === 'BSCS') ? 'Computer Education (CED)' : 'Business Education (BED)';
+        document.getElementById('add_department').value = this.value ? dept : '';
     });
-
+    
+    // Auto-set department based on course (Edit)
     document.getElementById('edit_course').addEventListener('change', function() {
-        updateDepartment(this, document.getElementById('edit_department'));
+        const dept = (this.value === 'BSIT' || this.value === 'BSCS') ? 'Computer Education (CED)' : 'Business Education (BED)';
+        document.getElementById('edit_department').value = this.value ? dept : '';
     });
-
-    // Handle Add Student Form
-    document.getElementById('addStudentForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        const formData = new FormData(this);
-        
-        // Debug: Log form data
-        console.log('Form data being sent:');
-        for (let [key, value] of formData.entries()) {
-            console.log(key + ': ' + value);
-        }
-        
-        fetch('{{ url_for("students.add_student") }}', {
-            method: 'POST',
-            body: formData,
-            credentials: 'same-origin'  // Include cookies for authentication
-        })
-        .then(response => {
-            console.log('Response status:', response.status);
-            console.log('Response headers:', response.headers);
+    
+    // Edit Student Button Click
+    document.querySelectorAll('.edit-student-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.id;
+            const name = this.dataset.name;
+            const course = this.dataset.course;
+            const dept = this.dataset.department;
+            const contact = this.dataset.contact;
             
-            if (response.redirected) {
-                console.log('Request was redirected to:', response.url);
-                alert('Authentication required. Please login again.');
-                window.location.href = response.url;
+            console.log('Opening edit modal for student:', id);
+            
+            // Populate form fields with null checks
+            const editIdInput = document.getElementById('edit_id');
+            const editDisplayId = document.getElementById('edit_display_id');
+            const editNameInput = document.getElementById('edit_name');
+            const editCourseSelect = document.getElementById('edit_course');
+            const editDeptInput = document.getElementById('edit_department');
+            const editContactInput = document.getElementById('edit_contact');
+            const editForm = document.getElementById('editForm');
+            
+            // Check required form elements (display ID is optional)
+            if (!editIdInput || !editNameInput || !editCourseSelect || !editDeptInput || !editContactInput || !editForm) {
+                console.error('One or more required form elements not found!');
+                console.error('edit_id:', editIdInput);
+                console.error('edit_name:', editNameInput);
+                console.error('edit_course:', editCourseSelect);
+                console.error('edit_department:', editDeptInput);
+                console.error('edit_contact:', editContactInput);
+                console.error('editForm:', editForm);
                 return;
             }
             
-            return response.json();
-        })
-        .then(data => {
-            if (data && data.success) {
-                bootstrap.Modal.getInstance(document.getElementById('addStudentModal')).hide();
-                // Clear form
-                document.getElementById('addStudentForm').reset();
-                document.getElementById('add_department').value = '';
-                showNotification(data.message, 'success');
-                // No need to reload - Socket.IO will handle the update
-            } else if (data) {
-                alert('Error: ' + data.message);
+            // Populate form fields
+            editIdInput.value = id;
+            if (editDisplayId) {
+                editDisplayId.textContent = id;
+            } else {
+                console.warn('edit_display_id element not found, skipping display update');
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while adding the student: ' + error.message);
+            editNameInput.value = name;
+            editCourseSelect.value = course;
+            editDeptInput.value = dept;
+            editContactInput.value = contact;
+            
+            editForm.action = '/students/edit/' + id;
+            console.log('Form action set to:', editForm.action);
+            
+            new bootstrap.Modal(document.getElementById('editStudentModal')).show();
         });
     });
-
-    // Handle Edit Student Form
-    document.getElementById('editStudentForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        const formData = new FormData(this);
-        
-        fetch(this.action, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                bootstrap.Modal.getInstance(document.getElementById('editStudentModal')).hide();
-                showNotification(data.message, 'success');
-                // No need to reload - Socket.IO will handle the update
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while updating the student.');
-        });
-    });
-
-    // Handle Toggle Status with Beautiful Modals (Using Event Delegation)
-    let currentToggleData = null;
     
-    // Use event delegation to handle dynamically added buttons
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest('.toggle-status')) return;
-        
-        const btn = e.target.closest('.toggle-status');
-        const studentId = btn.dataset.studentId;
-        const studentName = btn.dataset.studentName;
-        const isActive = btn.dataset.studentActive === 'True';
-            
-            currentToggleData = { studentId, studentName, isActive };
-            
-            const action = isActive ? 'deactivate' : 'activate';
-            const actionPast = isActive ? 'deactivated' : 'activated';
-            
-            // Update modal content
-            const modal = document.getElementById('statusToggleModal');
-            const header = document.getElementById('statusToggleHeader');
-            const icon = document.getElementById('statusToggleIcon');
-            const message = document.getElementById('statusToggleMessage');
-            const warning = document.getElementById('deactivateWarning');
-            const confirmBtn = document.getElementById('confirmStatusToggle');
-            
-            // Configure modal based on action
-            if (isActive) {
-                // Deactivating student - show warning
-                if (header) header.className = 'modal-header bg-warning text-dark';
-                if (icon) icon.className = 'fas fa-user-slash text-warning';
-                if (message) message.innerHTML = 'Are you sure you want to <strong>deactivate</strong> <em>' + studentName + '</em>?';
-                if (warning) warning.classList.remove('d-none');
-                if (confirmBtn) {
-                    confirmBtn.className = 'btn btn-warning';
-                    confirmBtn.innerHTML = '<i class="fas fa-user-slash me-2"></i>Deactivate Student';
-                }
-            } else {
-                // Activating student - more positive
-                if (header) header.className = 'modal-header bg-success text-white';
-                if (icon) icon.className = 'fas fa-user-check text-success';
-                if (message) message.innerHTML = 'Are you sure you want to <strong>activate</strong> <em>' + studentName + '</em>?';
-                if (warning) warning.classList.add('d-none');
-                if (confirmBtn) {
-                    confirmBtn.className = 'btn btn-success';
-                    confirmBtn.innerHTML = '<i class="fas fa-user-check me-2"></i>Activate Student';
-                }
-            }
-            
-            // Show the modal
-            const bootstrapModal = new bootstrap.Modal(modal);
-            bootstrapModal.show();
-    });
+    // Handle edit form submission - AJAX without page refresh
+    const editForm = document.getElementById('editForm');
+    const editSubmitBtn = document.querySelector('#editStudentModal button[type="submit"]');
     
-    // Handle the actual status toggle confirmation
-    document.getElementById('confirmStatusToggle').addEventListener('click', function() {
-        if (!currentToggleData) return;
-        
-        const { studentId, studentName, isActive } = currentToggleData;
-        const action = isActive ? 'deactivated' : 'activated';
-        
-        // Show loading state
-        this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
-        this.disabled = true;
-        
-        fetch('/students/toggle-status/' + studentId, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            // Hide the confirmation modal
-            bootstrap.Modal.getInstance(document.getElementById('statusToggleModal')).hide();
+    if (editSubmitBtn && editForm) {
+        editSubmitBtn.addEventListener('click', function(e) {
+            e.preventDefault();
             
-            if (data.success) {
-                // Get current filter to determine what to do with the student row
-                const urlParams = new URLSearchParams(window.location.search);
-                const currentStatusFilter = urlParams.get('status') || 'active';
-                const studentRow = document.querySelector('tr[data-student-id="' + studentId + '"]');
-                
-                console.log('Current filter:', currentStatusFilter, 'Student is_active:', data.is_active);
-                
-                // Check if student should be removed from current view
-                const shouldRemove = (currentStatusFilter === 'active' && !data.is_active) ||
-                                   (currentStatusFilter === 'inactive' && data.is_active);
-                
-                if (shouldRemove && studentRow) {
-                    // Student no longer matches filter - remove immediately with animation
-                    studentRow.style.transition = 'opacity 0.3s ease';
-                    studentRow.style.opacity = '0';
-                    setTimeout(() => {
-                        if (studentRow.parentNode) {
-                            studentRow.remove();
-                            updateStudentCount();
-                            
-                            // Check if no students left and show empty state if needed
-                            const remainingRows = document.querySelectorAll('table tbody tr.student-row');
-                            if (remainingRows.length === 0) {
-                                // Reload to show empty state properly
-                                setTimeout(() => window.location.reload(), 500);
-                            }
-                        }
-                    }, 300);
-                } else if (studentRow) {
-                    // Student still matches filter or showing all - update their display immediately
-                    const statusCell = studentRow.cells[2];
-                    if (statusCell) {
-                        statusCell.innerHTML = data.is_active ? 
-                            '<span class="badge bg-success">Active</span>' : 
-                            '<span class="badge bg-secondary">Inactive</span>';
-                    }
-                    
-                    // Update toggle button
-                    const toggleBtn = studentRow.querySelector('.toggle-status');
-                    if (toggleBtn) {
-                        toggleBtn.className = 'btn btn-outline-' + (data.is_active ? 'secondary' : 'success') + ' btn-sm toggle-status';
-                        toggleBtn.setAttribute('data-student-active', data.is_active);
-                        toggleBtn.setAttribute('title', (data.is_active ? 'Deactivate' : 'Activate') + ' Student');
-                        
-                        const icon = toggleBtn.querySelector('i');
-                        if (icon) {
-                            icon.className = 'fas fa-' + (data.is_active ? 'user-slash' : 'user-check');
-                        }
-                    }
-                    // Keep row attribute in sync for future updates
-                    studentRow.setAttribute('data-is-active', data.is_active ? 'true' : 'false');
-                }
-                
-                // Only show success modal for deactivation; skip for activation (no flash/message)
-                if (!data.is_active) {
-                    document.getElementById('successMessage').innerHTML = 
-                        '<strong>' + studentName + '</strong> has been successfully <strong>' + action + '</strong>!';
-                    
-                    const successModal = document.getElementById('successModal');
-                    const modal = new bootstrap.Modal(successModal, {
-                        backdrop: true,
-                        keyboard: true,
-                        focus: true
-                    });
-                    
-                    // Ensure proper accessibility and focus management
-                    successModal.addEventListener('show.bs.modal', function() {
-                        // Make sure aria-hidden isn't set while visible
-                        this.removeAttribute('aria-hidden');
-                    }, { once: true });
-                    
-                    // Focus handling
-                    successModal.addEventListener('shown.bs.modal', function() {
-                        // Focus the modal itself instead of a specific button
-                        this.focus();
-                    }, { once: true });
-                    // On hide, blur any focused element inside to avoid aria-hidden focus warnings
-                    successModal.addEventListener('hide.bs.modal', function() {
-                        const ae = document.activeElement;
-                        if (ae && this.contains(ae)) {
-                            ae.blur();
-                        }
-                    }, { once: true });
-                    
-                    modal.show();
-                }
-                
-            } else {
-                showNotification('Error: ' + data.message, 'danger');
+            if (!editForm.checkValidity()) {
+                editForm.reportValidity();
+                return;
             }
-        })
-        .catch(error => {
-            bootstrap.Modal.getInstance(document.getElementById('statusToggleModal')).hide();
-            showNotification('An error occurred while updating the student status.', 'danger');
-        })
-        .finally(() => {
-            // Reset button state (fix the reference to the confirm button)
-            const confirmBtn = document.getElementById('confirmStatusToggle');
-            confirmBtn.innerHTML = '<i class="fas fa-check me-2"></i>Confirm';
-            confirmBtn.disabled = false;
-            currentToggleData = null;
-        });
-    });
-
-    // Auto-submit form on filter change
-    document.querySelector('select[name="status"]').addEventListener('change', function() {
-        this.closest('form').submit();
-    });
-    
-    document.querySelector('select[name="course"]').addEventListener('change', function() {
-        this.closest('form').submit();
-    });
-
-    // Live search: debounce input and fetch updated table
-    const searchInput = document.querySelector('input[name="search"]');
-    let liveTimer = null;
-    function debounce(fn, ms) {
-        return function() { clearTimeout(liveTimer); liveTimer = setTimeout(fn, ms); }
-    }
-    function triggerLiveSearch() {
-        const form = document.getElementById('searchForm');
-        if (!form) return;
-        const params = new URLSearchParams(new FormData(form));
-        params.delete('page');
-        const url = `${window.location.pathname}?${params.toString()}`;
-        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-            .then(r => r.text())
-            .then(html => {
-                const dom = new DOMParser().parseFromString(html, 'text/html');
-                const newTbody = dom.querySelector('table tbody');
-                const newHeaderSmall = dom.querySelector('.card-header small');
-                const tbody = document.querySelector('table tbody');
-                if (newTbody && tbody) {
-                    tbody.replaceWith(newTbody);
-                    // Rebind edit buttons within new tbody
-                    newTbody.querySelectorAll('.edit-student').forEach(function(btn) {
-                        btn.addEventListener('click', function() {
-                            document.getElementById('edit_student_id').value = this.dataset.studentId;
-                            document.getElementById('edit_first_name').value = this.dataset.studentFname;
-                            document.getElementById('edit_last_name').value = this.dataset.studentLname;
-                            document.getElementById('edit_course').value = this.dataset.studentCourse;
-                            document.getElementById('edit_department').value = this.dataset.studentDepartment;
-                            document.getElementById('edit_contact_no').value = this.dataset.studentContact;
-                            document.getElementById('editStudentForm').action = '/students/edit/' + this.dataset.studentId;
-                            new bootstrap.Modal(document.getElementById('editStudentModal')).show();
-                        });
-                    });
-                    // Re-init tooltips
-                    newTbody.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
-                }
-                if (newHeaderSmall) {
-                    const headerSmall = document.querySelector('.card-header small');
-                    if (headerSmall) headerSmall.textContent = newHeaderSmall.textContent;
+            
+            // Get form data
+            const formData = new FormData(editForm);
+            const studentId = document.getElementById('edit_id').value;
+            
+            // Show loading state
+            editSubmitBtn.disabled = true;
+            editSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+            
+            // Submit via AJAX
+            fetch(editForm.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
                 }
             })
-            .catch(() => {});
-    }
-    if (searchInput) {
-        searchInput.addEventListener('input', debounce(triggerLiveSearch, 250));
-    }
-    
-    // Helper function to add student to table
-    function addStudentToTable(student) {
-        // For now, just reload the page to refresh the table
-        // This avoids complex DOM manipulation issues
-        window.location.reload();
-    }
-    
-    // Helper function to update student in table
-    function updateStudentInTable(student) {
-        const row = document.querySelector('tr[data-student-id="' + student.student_id + '"]');
-        
-        // Get current status filter from URL or form
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentStatusFilter = urlParams.get('status') || 'active';
-        
-        console.log('Socket.IO update - Filter:', currentStatusFilter, 'Student active:', student.is_active);
-        
-        // Check if student should be removed from current view
-        const shouldRemove = (currentStatusFilter === 'active' && !student.is_active) ||
-                           (currentStatusFilter === 'inactive' && student.is_active);
-        
-        if (shouldRemove && row) {
-            // Student no longer matches filter - remove with animation
-            row.style.transition = 'opacity 0.3s ease';
-            row.style.opacity = '0';
-            setTimeout(() => {
-                if (row.parentNode) {
-                    row.remove();
-                    updateStudentCount();
-                }
-            }, 300);
-            return;
-        }
-        
-        if (!row) {
-            // Student might need to be added to current view - reload if it matches filter
-            if ((currentStatusFilter === 'active' && student.is_active) ||
-                (currentStatusFilter === 'inactive' && !student.is_active) ||
-                (currentStatusFilter === '' || currentStatusFilter === 'all')) {
-                console.log('Student should be visible but not in DOM - reloading');
-                // Give a small delay then reload to show the student
-                setTimeout(() => window.location.reload(), 500);
-            }
-            return;
-        }
-        
-        // Update status badge
-        const statusCell = row.cells[2];
-        if (statusCell) {
-            statusCell.innerHTML = student.is_active ? 
-                '<span class="badge bg-success">Active</span>' : 
-                '<span class="badge bg-secondary">Inactive</span>';
-        }
-        
-        // Update toggle button
-        const toggleBtn = row.querySelector('.toggle-status');
-        if (toggleBtn) {
-            toggleBtn.className = 'btn btn-outline-' + (student.is_active ? 'secondary' : 'success') + ' btn-sm toggle-status';
-            toggleBtn.setAttribute('data-student-active', student.is_active);
-            toggleBtn.setAttribute('title', (student.is_active ? 'Deactivate' : 'Activate') + ' Student');
-            
-            const icon = toggleBtn.querySelector('i');
-            if (icon) {
-                icon.className = 'fas fa-' + (student.is_active ? 'user-slash' : 'user-check');
-            }
-        }
-
-        // Keep row attribute in sync for future updates
-        row.setAttribute('data-is-active', student.is_active ? 'true' : 'false');
-        
-        // Update other data attributes and staff badge
-        const viewBtn = row.querySelector('.view-student');
-        if (viewBtn) {
-            viewBtn.setAttribute('data-student-name', student.first_name + ' ' + student.last_name);
-        }
-        
-        const editBtn = row.querySelector('.edit-student');
-        if (editBtn) {
-            editBtn.setAttribute('data-student-fname', student.first_name);
-            editBtn.setAttribute('data-student-lname', student.last_name);
-        }
-
-        // Update Staff badge near name if payload has is_staff
-        if (typeof student.is_staff !== 'undefined') {
-            const nameContainer = row.querySelector('.fw-bold.text-dark.mb-1');
-            if (nameContainer) {
-                let badge = nameContainer.querySelector('.badge');
-                if (student.is_staff) {
-                    if (!badge) {
-                        const span = document.createElement('span');
-                        span.className = 'badge bg-info text-dark';
-                        span.title = 'Library Staff';
-                        span.innerHTML = '<i class="fas fa-id-badge me-1"></i>Staff';
-                        nameContainer.appendChild(span);
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Close modal
+                    bootstrap.Modal.getInstance(document.getElementById('editStudentModal')).hide();
+                    
+                    // Update the table row
+                    const row = document.querySelector(`tr[data-student-id="${studentId}"]`);
+                    if (row) {
+                        const nameCell = row.querySelector('td:nth-child(2)');
+                        nameCell.innerHTML = `<strong>${data.student.name}</strong>`;
+                        row.querySelector('td:nth-child(3)').textContent = data.student.course;
+                        row.querySelector('td:nth-child(4)').textContent = data.student.department;
+                        row.querySelector('td:nth-child(5)').textContent = data.student.contact_no || '-';
+                        
+                        // Add highlight animation
+                        row.style.transition = 'background-color 0.5s';
+                        row.style.backgroundColor = '#d4edda';
+                        setTimeout(() => {
+                            row.style.backgroundColor = '';
+                        }, 2000);
+                        
+                        // Update data attributes for edit button
+                        const editBtn = row.querySelector('.edit-student-btn');
+                        if (editBtn) {
+                            editBtn.dataset.name = data.student.name;
+                            editBtn.dataset.course = data.student.course;
+                            editBtn.dataset.department = data.student.department;
+                            editBtn.dataset.contact = data.student.contact_no || '';
+                        }
                     }
-                } else if (badge) {
-                    badge.remove();
+                    
+                    // Show success modal
+                    document.getElementById('successTitle').textContent = 'Student Updated!';
+                    document.getElementById('successMessage').textContent = data.message;
+                    new bootstrap.Modal(document.getElementById('successModal')).show();
+                } else {
+                    alert('Error: ' + data.message);
                 }
-            }
-        }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while updating the student.');
+            })
+            .finally(() => {
+                // Reset button
+                editSubmitBtn.disabled = false;
+                editSubmitBtn.innerHTML = 'Update Student';
+            });
+        });
     }
     
-    // Helper function to remove student from table
-    function removeStudentFromTable(studentId) {
-        const row = document.querySelector('tr[data-student-id="' + studentId + '"]');
-        if (row) {
-            row.remove();
-            updateStudentCount();
-        }
-    }
+    // Delete Student
+    let deleteId = null;
+    document.querySelectorAll('.delete-student').forEach(btn => {
+        btn.addEventListener('click', function() {
+            deleteId = this.dataset.studentId;
+            document.getElementById('deleteStudentName').textContent = this.dataset.studentName;
+            new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        });
+    });
     
-
-    
-    // Helper function to update student count
-    function updateStudentCount() {
-        const rows = document.querySelectorAll('table tbody tr.student-row');
-        const countElement = document.querySelector('.card-header small');
-        if (countElement) {
-            const totalMatch = countElement.textContent.match(/of (\d+) students/);
-            const total = totalMatch ? totalMatch[1] : rows.length;
-            countElement.textContent = 'Showing ' + rows.length + ' of ' + total + ' students';
-        }
-    }
-    
-    // Helper function to show notifications
-    function showNotification(message, type) {
-        if (!type) type = 'info';
-        // Create notification element
-        const notification = document.createElement('div');
-        notification.className = 'alert alert-' + type + ' alert-dismissible fade show position-fixed';
-        notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-        notification.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!deleteId) return;
         
-        document.body.appendChild(notification);
+        this.disabled = true;
+        this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Deleting...';
         
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            if (notification.parentNode) {
-                notification.remove();
+        fetch('/students/delete/' + deleteId, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+            if (data.success) {
+                const row = document.getElementById('student_row_' + deleteId);
+                if (row) {
+                    row.style.transition = 'opacity 0.5s';
+                    row.style.opacity = '0';
+                    setTimeout(() => row.remove(), 500);
+                }
+                document.getElementById('successTitle').textContent = 'Student Deleted!';
+                document.getElementById('successMessage').textContent = 'Student has been removed successfully.';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
+            } else {
+                alert(data.message || 'Error deleting student');
             }
-        }, 5000);
-    }
+            this.disabled = false;
+            this.innerHTML = 'Yes, Delete';
+        });
+    });
 });
 </script>
-
-<!-- Status Toggle Confirmation Modal -->
-<div class="modal fade" id="statusToggleModal" tabindex="-1" aria-labelledby="statusToggleModalLabel" role="dialog" aria-modal="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header" id="statusToggleHeader">
-                <h5 class="modal-title" id="statusToggleModalLabel">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    Confirm Status Change
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="text-center mb-3">
-                    <i id="statusToggleIcon" class="fas fa-user-slash text-warning" style="font-size: 3rem;"></i>
-                </div>
-                <p id="statusToggleMessage" class="text-center fs-6"></p>
-                <div id="deactivateWarning" class="alert alert-warning d-none">
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    <strong>Warning:</strong> Deactivating this student will prevent them from borrowing new books. 
-                    Any existing borrowed books will remain in their record.
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-2"></i>Cancel
-                </button>
-                <button type="button" class="btn" id="confirmStatusToggle">
-                    <i class="fas fa-check me-2"></i>Confirm
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Success Modal -->
-<div class="modal fade" id="successModal" tabindex="-1" aria-labelledby="successModalLabel" role="dialog" aria-modal="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title" id="successModalLabel">
-                    <i class="fas fa-check-circle me-2"></i>
-                    Success
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body text-center">
-                <div class="mb-3">
-                    <i class="fas fa-check-circle text-success" style="font-size: 3rem;"></i>
-                </div>
-                <p id="successMessage" class="fs-6"></p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-success" data-bs-dismiss="modal">
-                    <i class="fas fa-thumbs-up me-2"></i>Great!
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}

@@ -44,19 +44,9 @@
             line-height: 1.6;
         }
 
-        /* Sidebar Styles */
+        /* Remove Sidebar - Moving to Top Nav */
         .sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 260px;
-            height: 100vh;
-            background: linear-gradient(180deg, var(--sidebar-bg) 0%, #00123a 100%);
-            color: var(--sidebar-text);
-            overflow-y: auto;
-            box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
-            z-index: 1000;
-            transition: all 0.3s ease;
+            display: none !important;
         }
 
         .sidebar-header {
@@ -112,29 +102,57 @@
             border-left: 4px solid #ffffff;
         }
 
-        /* Main Content */
+        /* Main Content Area - Full Width */
         .main-content {
-            margin-left: 260px;
-            height: 100vh;
+            margin-left: 0;
+            min-height: 100vh;
             background-color: var(--content-bg);
-            width: calc(100vw - 260px);
-            max-width: calc(100vw - 260px);
-            overflow-x: hidden;
-            overflow-y: hidden;
+            padding-top: 70px; /* Account for fixed navbar */
         }
 
+        /* Topbar - Fixed with Navigation */
         .navbar {
-            background: var(--primary-color);
-            color: #ffffff;
-            /* Crisp bottom border to align with sidebar header line */
-            border: none;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-            padding: 1rem 1.5rem; /* add vertical padding for taller bar */
-            /* Ensure total height (content + 1px border) equals --topbar-height */
-            min-height: calc(var(--topbar-height) - 1px);
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-bottom: 3px solid var(--danger-color);
+            padding: 0.5rem 1.5rem;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1030;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
         }
 
-        .navbar .container-fluid { align-items: center; padding-left: 0; padding-right: 0; }
+        .navbar-brand {
+            color: #ffffff !important;
+            font-weight: 700;
+            font-size: 1.5rem;
+            margin-right: 2rem;
+        }
+
+        /* Navigation Links in Top Nav */
+        .navbar-nav .nav-link {
+            color: rgba(255, 255, 255, 0.9) !important;
+            font-weight: 500;
+            padding: 0.5rem 1rem !important;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            margin: 0 0.25rem;
+        }
+
+        .navbar-nav .nav-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff !important;
+        }
+
+        .navbar-nav .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff !important;
+        }
+
+        .navbar-nav .nav-link i {
+            margin-right: 0.5rem;
+        }        .navbar .container-fluid { align-items: center; padding-left: 0; padding-right: 0; }
 
         .navbar-brand {
             font-weight: 600;
@@ -145,15 +163,11 @@
             padding: 0;
         }
 
+        /* Content Wrapper - Add padding */
         .content-wrapper {
-            padding: 1.5rem;
+            padding: 2rem;
             max-width: 100%;
-            overflow-x: hidden;
-            height: calc(100vh - var(--topbar-height));
-            overflow-y: auto;
-        }
-
-        /* Bootstrap row and col fixes for overflow */
+        }        /* Bootstrap row and col fixes for overflow */
         .row {
             margin-left: 0;
             margin-right: 0;
@@ -460,114 +474,92 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body data-is-admin="{{ 'true' if current_user.is_authenticated and current_user.is_admin() else 'false' }}">
-    <!-- Sidebar -->
-    <nav class="sidebar" id="sidebar">
-        <div class="sidebar-header">
-            <h4><i class="fas fa-book-open"></i> LCMS</h4>
-        </div>
-        
-        <div class="sidebar-menu">
-            <ul class="nav flex-column">
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" 
-                       href="{{ url_for('dashboard.dashboard') }}">
-                        <i class="fas fa-tachometer-alt"></i>
-                        Dashboard
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'books' in request.endpoint %}active{% endif %}" 
-                       href="{{ url_for('books.list_books') }}">
-                        <i class="fas fa-book"></i>
-                        Books
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'students' in request.endpoint %}active{% endif %}" 
-                       href="{{ url_for('students.list_students') }}">
-                        <i class="fas fa-user-graduate"></i>
-                        Students
-                    </a>
-                </li>
-                 {% if current_user.is_admin() %}
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'staff' in request.endpoint %}active{% endif %}"
-                       href="{{ url_for('staff.list_staff') }}">
-                        <i class="fas fa-users-cog"></i>
-                        Staff
-                    </a>
-                </li>
-                {% endif %}
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'transactions' in request.endpoint %}active{% endif %}" 
-                       href="{{ url_for('transactions.list_transactions') }}">
-                        <i class="fas fa-exchange-alt"></i>
-                        Transactions
-                    </a>
-                </li>
-    
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'attendance' in request.endpoint %}active{% endif %}"
-                       href="{{ url_for('attendance.list_sessions') }}">
-                        <i class="fas fa-clipboard-check"></i>
-                        Attendance Session
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link {% if request.endpoint and 'reports' in request.endpoint %}active{% endif %}" 
-                       href="{{ url_for('reports.dashboard') }}">
-                        <i class="fas fa-chart-bar"></i>
-                        Reports
-                    </a>
-                </li>
-            </ul>
-        </div>
-        
-        <div class="user-info">
-            <div class="d-flex align-items-center mb-3">
-                <div class="user-avatar">
-                    {{ current_user.name[0].upper() if current_user.is_authenticated }}
-                </div>
-                <div>
-                    <div class="text-white fw-semibold">
-                        {{ current_user.name if current_user.is_authenticated }}
-                    </div>
-                    <small class="text-muted">
-                        Administrator
-                    </small>
-                </div>
-            </div>
-            <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-light btn-sm w-100">
-                <i class="fas fa-sign-out-alt me-1"></i> Logout
+    <!-- Top Navigation Bar with Menu -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <!-- Brand/Logo -->
+            <a class="navbar-brand" href="{{ url_for('dashboard.dashboard') }}">
+                <i class="fas fa-book-open me-2"></i>LCMS
             </a>
-        </div>
-    </nav>
+            
+            <!-- Mobile Toggle -->
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            
+            <!-- Navigation Links -->
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" 
+                           href="{{ url_for('dashboard.dashboard') }}">
+                            <i class="fas fa-tachometer-alt"></i> Dashboard
+                        </a>
+                    </li>
+                    
+                    {% if current_user.can_manage_books() %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'books' in request.endpoint %}active{% endif %}" 
+                           href="{{ url_for('books.list_books') }}">
+                            <i class="fas fa-book"></i> Books
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'students' in request.endpoint %}active{% endif %}" 
+                           href="{{ url_for('students.list_students') }}">
+                            <i class="fas fa-user-graduate"></i> Students
+                        </a>
+                    </li>
+                    
+                    {% if current_user.is_admin() %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'staff' in request.endpoint %}active{% endif %}"
+                           href="{{ url_for('staff.list_staff') }}">
+                            <i class="fas fa-users-cog"></i> Staff
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'transactions' in request.endpoint %}active{% endif %}" 
+                           href="{{ url_for('transactions.list_transactions') }}">
+                            <i class="fas fa-exchange-alt"></i> Transactions
+                        </a>
+                    </li>
+        
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'attendance' in request.endpoint %}active{% endif %}"
+                           href="{{ url_for('attendance.list_sessions') }}">
+                            <i class="fas fa-clipboard-check"></i> Attendance
+                        </a>
+                    </li>
 
-    <!-- Main Content -->
-    <div class="main-content">
-        <!-- Top Navigation -->
-        <nav class="navbar navbar-expand-lg">
-            <div class="container-fluid">
-                <button class="btn btn-outline-secondary d-md-none me-3" type="button" id="sidebarToggle">
-                    <i class="fas fa-bars"></i>
-                </button>
+                    {% if current_user.can_view_reports() %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint and 'reports' in request.endpoint %}active{% endif %}" 
+                           href="{{ url_for('reports.dashboard') }}">
+                            <i class="fas fa-chart-bar"></i> Reports
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
                 
-                <span class="navbar-brand mb-0 h1">
-                    {% block page_title %}Library Management System{% endblock %}
-                </span>
-                
-                <div class="ms-auto d-flex align-items-center">
-                    <span class="text-muted me-3">
-                        <i class="fas fa-calendar-alt me-1"></i>
-                        {{ current_date.strftime('%b %d, %Y') }}
-                    </span>
-                    <div class="dropdown">
-                        <button class="btn btn-outline-primary dropdown-toggle" type="button" 
-                                data-bs-toggle="dropdown">
-                            <i class="fas fa-user me-1"></i>
+                <!-- Right Side - User Info & Date -->
+                <ul class="navbar-nav ms-auto align-items-center">
+                    <li class="nav-item">
+                        <span class="text-white-50 me-3">
+                            <i class="fas fa-calendar-alt me-1"></i>
+                            {{ current_date.strftime('%b %d, %Y') }}
+                        </span>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle text-white" href="#" data-bs-toggle="dropdown">
+                            <i class="fas fa-user-circle me-1"></i>
                             {{ current_user.name if current_user.is_authenticated }}
-                        </button>
+                            <span class="badge bg-light text-primary ms-2">{{ current_user.role }}</span>
+                        </a>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="#"><i class="fas fa-user me-2"></i>Profile</a></li>
                             <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i>Settings</a></li>
@@ -575,14 +567,19 @@
                             <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">
                                 <i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
                         </ul>
-                    </div>
-                </div>
+                    </li>
+                </ul>
             </div>
-        </nav>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
 
         <!-- Content Area -->
         <div class="content-wrapper">
-            <!-- Flash Messages -->
+            <!-- Flash Messages - DISABLED (using popup modals instead) -->
+            {# 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     <div class="flash-messages">
@@ -596,6 +593,7 @@
                     </div>
                 {% endif %}
             {% endwith %}
+            #}
 
             <!-- Page Content -->
             {% block content %}{% endblock %}
@@ -608,19 +606,7 @@
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     
     <script>
-        // Sidebar toggle for mobile
-        document.getElementById('sidebarToggle')?.addEventListener('click', function() {
-            document.getElementById('sidebar').classList.toggle('show');
-        });
-
-        // Auto-hide flash messages
-        setTimeout(function() {
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(function(alert) {
-                const bsAlert = new bootstrap.Alert(alert);
-                bsAlert.close();
-            });
-        }, 5000);
+        // Flash messages disabled - using popup modals instead
 
         // Add loading state to buttons
         document.addEventListener('DOMContentLoaded', function() {

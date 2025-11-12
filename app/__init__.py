@@ -1,6 +1,6 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager
+from flask_login import LoginManager, AnonymousUserMixin
 from flask_socketio import SocketIO
 from config import Config
 
@@ -9,6 +9,11 @@ db = SQLAlchemy()
 login_manager = LoginManager()
 socketio = SocketIO()
 
+# Custom AnonymousUser with is_admin method for template compatibility
+class AnonymousUser(AnonymousUserMixin):
+    def is_admin(self):
+        return False
+
 def create_app():
     flask_app = Flask(__name__)
     flask_app.config.from_object(Config)
@@ -16,6 +21,7 @@ def create_app():
     # Initialize extensions with app
     db.init_app(flask_app)
     login_manager.init_app(flask_app)
+    login_manager.anonymous_user = AnonymousUser
     socketio.init_app(flask_app, cors_allowed_origins="*")
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
@@ -80,10 +86,16 @@ def create_app():
             admin_user = Admin(
                 name='System Administrator',
                 username='admin',
-                password=generate_password_hash('admin123')
+                password=generate_password_hash('admin123'),
+                role='Admin'
             )
             db.session.add(admin_user)
             db.session.commit()
-            print("Default admin user created: admin/admin123")
+            print("Default admin user created: admin/admin123 (Role: Admin)")
+        elif not admin.role:
+            # Update existing admin without role
+            admin.role = 'Admin'
+            db.session.commit()
+            print("Updated existing admin user with role: Admin")
     
     return flask_app, socketio

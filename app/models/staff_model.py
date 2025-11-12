@@ -11,6 +11,8 @@ class Admin(UserMixin, db.Model):
     name = db.Column(db.String(100), nullable=False)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password = db.Column(db.String(255), nullable=False)
+    email = db.Column(db.String(255))
+    role = db.Column(db.String(50), default='Admin')  # Admin, Librarian, Student Assistant, etc.
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
     
@@ -24,7 +26,36 @@ class Admin(UserMixin, db.Model):
         return check_password_hash(self.password, password)
     
     def is_admin(self):
-        return True
+        """Check if user has Admin role"""
+        return self.role and self.role.lower() == 'admin'
+    
+    def is_librarian(self):
+        """Check if user has Librarian role"""
+        return self.role and self.role.lower() == 'librarian'
+    
+    def is_librarian_assistant(self):
+        """Check if user has Librarian Assistant role"""
+        return self.role and self.role.lower() == 'librarian assistant'
+    
+    def is_student_assistant(self):
+        """Check if user has Student Assistant role"""
+        return self.role and self.role.lower() == 'student assistant'
+    
+    def can_manage_students(self):
+        """Check if user can manage students (Admin, Librarian, Librarian Assistant)"""
+        return self.role and self.role.lower() in ['admin', 'librarian', 'librarian assistant']
+    
+    def can_manage_books(self):
+        """Check if user can manage books (Admin, Librarian, Librarian Assistant)"""
+        return self.role and self.role.lower() in ['admin', 'librarian', 'librarian assistant']
+    
+    def can_view_reports(self):
+        """Check if user can view reports (Admin, Librarian, Librarian Assistant)"""
+        return self.role and self.role.lower() in ['admin', 'librarian', 'librarian assistant']
+    
+    def can_manage_staff(self):
+        """Check if user can manage staff (Admin only)"""
+        return self.is_admin()
     
     def __repr__(self):
         return f'<Admin {self.username}>'
@@ -37,9 +68,7 @@ class Staff(db.Model):
     student_id = db.Column(db.String(20), db.ForeignKey('students.student_id'), unique=True, nullable=False)
     name = db.Column(db.String(100), nullable=False)
     position = db.Column(db.String(100))  # e.g., "Librarian", "Assistant"
-    department = db.Column(db.String(100))
     email = db.Column(db.String(100))
-    contact_no = db.Column(db.String(15))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships

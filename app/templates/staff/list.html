@@ -29,7 +29,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" class="row g-3" id="searchForm">
-            <div class="col-md-5">
+            <div class="col-md-8">
                 <label for="search" class="form-label fw-medium">Search Staff</label>
                 <div class="input-group">
                     <span class="input-group-text">
@@ -43,22 +43,13 @@
                            placeholder="Name, email, or position...">
                 </div>
             </div>
-            <div class="col-md-3">
-                <label for="department" class="form-label fw-medium">Department</label>
-                <select class="form-select" id="department" name="department">
-                    <option value="">All Departments</option>
-                    {% for dept in departments %}
-                    <option value="{{ dept }}" {% if selected_department == dept %}selected{% endif %}>{{ dept }}</option>
-                    {% endfor %}
-                </select>
-            </div>
             <div class="col-md-2 d-grid align-self-end">
                 <button type="submit" class="btn btn-outline-primary">
                     <i class="fas fa-filter me-1"></i>Filter
                 </button>
             </div>
             <div class="col-md-2 d-grid align-self-end">
-                <button type="reset" class="btn btn-outline-secondary" onclick="window.location.href='{{ url_for('staff.list_staff') }}'">
+                <button type="reset" class="btn btn-outline-secondary" onclick="window.location.href='{{ url_for('staff.list_staff') }}';">
                     <i class="fas fa-redo me-1"></i>Reset
                 </button>
             </div>
@@ -84,9 +75,7 @@
                         <th>Name</th>
                         <th>Student ID</th>
                         <th>Position</th>
-                        <th>Department</th>
                         <th>Email</th>
-                        <th>Contact</th>
                         <th>Added</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -105,7 +94,6 @@
                             </td>
                             <td><span class="badge bg-secondary">{{ s.student_id }}</span></td>
                             <td>{{ s.position or '-' }}</td>
-                            <td>{{ s.department or '-' }}</td>
                             <td>
                                 {% if s.email %}
                                 <a href="mailto:{{ s.email }}">{{ s.email }}</a>
@@ -113,7 +101,6 @@
                                 -
                                 {% endif %}
                             </td>
-                            <td>{{ s.contact_no or '-' }}</td>
                             <td>{{ s.created_at.strftime('%b %d, %Y') if s.created_at else 'N/A' }}</td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm" role="group">
@@ -124,9 +111,7 @@
                                             data-staff-name="{{ s.name }}"
                                             data-staff-student-id="{{ s.student_id }}"
                                             data-staff-position="{{ s.position or '' }}"
-                                            data-staff-department="{{ s.department or '' }}"
                                             data-staff-email="{{ s.email or '' }}"
-                                            data-staff-contact="{{ s.contact_no or '' }}"
                                             title="Edit Staff">
                                         <i class="fas fa-edit"></i>
                                     </button>
@@ -144,7 +129,7 @@
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-5">
+                            <td colspan="6" class="text-center text-muted py-5">
                                 <i class="fas fa-user-tie fa-3x mb-3"></i>
                                 <div>No staff members found</div>
                             </td>
@@ -201,90 +186,86 @@
 
 <!-- Add Staff Modal -->
 <div class="modal fade" id="addStaffModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title">
-                    <i class="fas fa-user-plus me-2"></i>Add Staff Member
+                    <i class="fas fa-user-plus me-2"></i>Add New Staff Member
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <form id="addStaffForm" action="{{ url_for('staff.add_staff') }}" method="post">
                 <div class="modal-body">
                     <div id="addStaffError" class="alert alert-danger d-none" role="alert"></div>
-                    
-                    <div class="mb-3">
-                        <label for="add_staff_student_id" class="form-label fw-medium">
-                            Student ID <span class="text-danger">*</span>
-                        </label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="add_staff_student_id" 
-                               name="student_id" 
-                               placeholder="e.g., 2021-0001"
-                               required>
-                        <small class="text-muted">Enter an existing student ID. Staff info will be auto-populated.</small>
-                    </div>
-                    
-                    <!-- Student Info Display -->
-                    <div class="d-none" id="add_student_info">
-                        <div class="alert alert-info">
-                            <h6 class="alert-heading mb-2">
-                                <i class="fas fa-user-graduate me-1"></i>Student Information
-                            </h6>
-                            <p class="mb-1"><strong>Name:</strong> <span id="add_display_name">-</span></p>
-                            <p class="mb-0"><strong>Course:</strong> <span id="add_display_course">-</span></p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="add_staff_student_id" class="form-label fw-medium">Student ID *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="add_staff_student_id"
+                                   name="student_id"
+                                   placeholder="e.g., 2024-001"
+                                   required>
+                            <small class="text-muted">Link to an active student record.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium d-block">Matched Student</label>
+                            <div id="add_staff_student_info_card" class="border rounded bg-light p-3 d-none">
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <i class="fas fa-check-circle text-success"></i>
+                                    <span class="fw-semibold text-dark">Student Found</span>
+                                </div>
+                                <div class="small text-muted mb-1">Name: <span class="fw-semibold text-dark" id="add_staff_student_name">-</span></div>
+                                <div class="small text-muted">Course: <span class="fw-semibold text-dark" id="add_staff_student_course">-</span></div>
+                            </div>
+                            <div id="add_staff_student_info_placeholder" class="text-muted small">
+                                Enter a student ID to look up a record.
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="add_staff_position" class="form-label fw-medium">Role / Position *</label>
+                            <select class="form-select"
+                                    id="add_staff_position"
+                                    name="position"
+                                    required>
+                                <option value="">Select role</option>
+                                <option value="Admin">Admin</option>
+                                <option value="Librarian">Librarian</option>
+                                <option value="Librarian Assistant">Librarian Assistant</option>
+                                <option value="Student Assistant">Student Assistant</option>
+                                <option value="Staff">Staff</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="add_staff_email" class="form-label fw-medium">Email Address</label>
+                            <input type="email"
+                                   class="form-control"
+                                   id="add_staff_email"
+                                   name="email"
+                                   placeholder="staff@library.edu">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="add_staff_password" class="form-label fw-medium">Password *</label>
+                            <input type="password"
+                                   class="form-control"
+                                   id="add_staff_password"
+                                   name="password"
+                                   placeholder="Set login password"
+                                   required>
+                            <small class="text-muted">Required for system login access.</small>
                         </div>
                     </div>
-                    
-                    <hr>
-                    
-                    <div class="mb-3">
-                        <label for="add_staff_position" class="form-label fw-medium">Position</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="add_staff_position" 
-                               name="position" 
-                               placeholder="e.g., Librarian, Assistant">
-                        <small class="text-muted">Optional: Job title or role</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="add_staff_department" class="form-label fw-medium">Department</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="add_staff_department" 
-                               name="department" 
-                               placeholder="e.g., Library, IT">
-                        <small class="text-muted">Optional: Department or section</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="add_staff_email" class="form-label fw-medium">Email</label>
-                        <input type="email" 
-                               class="form-control" 
-                               id="add_staff_email" 
-                               name="email" 
-                               placeholder="e.g., staff@library.edu">
-                        <small class="text-muted">Optional: Contact email</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="add_staff_contact_no" class="form-label fw-medium">Contact Number</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="add_staff_contact_no" 
-                               name="contact_no" 
-                               placeholder="e.g., 0912-345-6789">
-                        <small class="text-muted">Optional: Phone number</small>
-                    </div>
+                    <input type="hidden" id="add_staff_role" name="role" value="">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         <i class="fas fa-times me-2"></i>Cancel
                     </button>
-                    <button type="submit" id="addStaffSubmit" class="btn btn-primary">
-                        <i class="fas fa-save me-2"></i>Add to Staff Directory
+                    <button type="submit" class="btn btn-primary" onclick="this.form.submit(); return false;">
+                        <i class="fas fa-save me-2"></i>Add Staff (Direct)
+                    </button>
+                    <button type="button" class="btn btn-success js-add-staff-ajax-btn">
+                        <i class="fas fa-bolt me-2"></i>Add Staff (AJAX)
                     </button>
                 </div>
             </form>
@@ -302,9 +283,8 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="editStaffForm">
+            <form id="editStaffForm" method="POST" action="">
                 <div class="modal-body">
-                    <div id="editStaffError" class="alert alert-danger d-none" role="alert"></div>
                     <input type="hidden" id="edit_staff_id" name="staff_id">
                     
                     <div class="mb-3">
@@ -330,21 +310,18 @@
                     <hr>
                     
                     <div class="mb-3">
-                        <label for="edit_staff_position" class="form-label fw-medium">Position</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="edit_staff_position" 
-                               name="position" 
-                               placeholder="e.g., Librarian, Assistant">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="edit_staff_department" class="form-label fw-medium">Department</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="edit_staff_department" 
-                               name="department" 
-                               placeholder="e.g., Library, IT">
+                        <label for="edit_staff_position" class="form-label fw-medium">Position *</label>
+                        <select class="form-select" 
+                                id="edit_staff_position" 
+                                name="position" 
+                                required>
+                            <option value="">Select role</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Librarian">Librarian</option>
+                            <option value="Librarian Assistant">Librarian Assistant</option>
+                            <option value="Student Assistant">Student Assistant</option>
+                            <option value="Staff">Staff</option>
+                        </select>
                     </div>
                     
                     <div class="mb-3">
@@ -357,12 +334,21 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label for="edit_staff_contact_no" class="form-label fw-medium">Contact Number</label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="edit_staff_contact_no" 
-                               name="contact_no" 
-                               placeholder="e.g., 0912-345-6789">
+                        <label for="edit_staff_password" class="form-label fw-medium">New Password</label>
+                        <div class="input-group">
+                            <input type="password" 
+                                   class="form-control" 
+                                   id="edit_staff_password" 
+                                   name="password" 
+                                   placeholder="Leave blank to keep current password">
+                            <button class="btn btn-outline-secondary" 
+                                    type="button" 
+                                    id="toggleEditPassword"
+                                    onclick="togglePasswordVisibility('edit_staff_password', 'toggleEditPasswordIcon')">
+                                <i class="fas fa-eye" id="toggleEditPasswordIcon"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted">Leave empty to keep current password unchanged</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -374,6 +360,55 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle me-2"></i><span id="successTitle">Success</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
+                <p class="mb-0" id="successMessage">Operation completed successfully!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <i class="fas fa-exclamation-triangle text-warning fa-3x mb-3"></i>
+                <h6 class="mb-3">Are you sure you want to remove this staff member?</h6>
+                <p class="mb-2"><strong id="deleteStaffName"></strong></p>
+                <p class="text-muted small mb-0">This will not delete the student record.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+                    <i class="fas fa-trash me-2"></i>Yes, Remove
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -406,19 +441,19 @@ function initStaffPage() {
         socket.on('staff_added', function(data) {
             console.log('[STAFF][SOCKET] staff_added', data);
             insertOrUpdateRow(data);
-            showNotification(`New staff ${data.name} added.`, 'success');
+            // showNotification(`New staff ${data.name} added.`, 'success'); // Disabled - using modals
         });
         
         socket.on('staff_updated', function(data) {
             console.log('[STAFF][SOCKET] staff_updated', data);
             insertOrUpdateRow(data);
-            showNotification(`Staff ${data.name} updated.`, 'info');
+            // showNotification(`Staff ${data.name} updated.`, 'info'); // Disabled - using modals
         });
         
         socket.on('staff_deleted', function(data) {
             console.log('[STAFF][SOCKET] staff_deleted', data);
             removeStaffRow(data.staff_id);
-            showNotification('A staff member was removed from the directory.', 'warning');
+            // showNotification('A staff member was removed from the directory.', 'warning'); // Disabled - using modals
         });
 
         socket.on('connect', function(){ console.log('[STAFF][SOCKET] connected'); });
@@ -441,9 +476,7 @@ function initStaffPage() {
             </td>
             <td><span class="badge bg-secondary">${s.student_id}</span></td>
             <td>${s.position || '-'}</td>
-            <td>${s.department || '-'}</td>
             <td>${s.email ? `<a href="mailto:${s.email}">${s.email}</a>` : '-'}</td>
-            <td>${s.contact_no || '-'}</td>
             <td>${s.created_at || 'N/A'}</td>
             <td class="text-end">
                 <div class="btn-group btn-group-sm" role="group">
@@ -453,9 +486,7 @@ function initStaffPage() {
                             data-staff-name="${s.name}"
                             data-staff-student-id="${s.student_id}"
                             data-staff-position="${s.position || ''}"
-                            data-staff-department="${s.department || ''}"
                             data-staff-email="${s.email || ''}"
-                            data-staff-contact="${s.contact_no || ''}"
                             title="Edit Staff">
                         <i class="fas fa-edit"></i>
                     </button>
@@ -499,136 +530,203 @@ function initStaffPage() {
         }
     }
     
-    // Student ID validation
+    // Student lookup and submission helpers
     let studentInfoCache = null;
     const studentIdInput = document.getElementById('add_staff_student_id');
-    const studentInfoDiv = document.getElementById('add_student_info');
+    const studentInfoCard = document.getElementById('add_staff_student_info_card');
+    const studentInfoPlaceholder = document.getElementById('add_staff_student_info_placeholder');
+    const studentNameEl = document.getElementById('add_staff_student_name');
+    const studentCourseEl = document.getElementById('add_staff_student_course');
+    const positionSelect = document.getElementById('add_staff_position');
+    const roleInput = document.getElementById('add_staff_role');
+    const addForm = document.getElementById('addStaffForm');
+    const addModal = document.getElementById('addStaffModal');
     let studentIdTimeout = null;
-    
+
+    const syncRoleValue = () => {
+        if (positionSelect && roleInput) {
+            roleInput.value = positionSelect.value || '';
+        }
+    };
+
+    const resetStudentInfo = () => {
+        studentInfoCache = null;
+        if (studentInfoCard) studentInfoCard.classList.add('d-none');
+        if (studentInfoPlaceholder) studentInfoPlaceholder.classList.remove('d-none');
+        if (studentNameEl) studentNameEl.textContent = '-';
+        if (studentCourseEl) studentCourseEl.textContent = '-';
+        if (studentIdInput) studentIdInput.classList.remove('is-valid', 'is-invalid');
+    };
+
+    if (positionSelect) {
+        positionSelect.addEventListener('change', syncRoleValue);
+    }
+    syncRoleValue();
+
     if (studentIdInput) {
         studentIdInput.addEventListener('input', function() {
             clearTimeout(studentIdTimeout);
             const studentId = this.value.trim();
-            
+
             if (!studentId) {
-                if (studentInfoDiv) studentInfoDiv.classList.add('d-none');
-                studentInfoCache = null;
-                this.classList.remove('is-valid', 'is-invalid');
+                resetStudentInfo();
+                const errorDiv = document.getElementById('addStaffError');
+                if (errorDiv) errorDiv.classList.add('d-none');
                 return;
             }
-            
+
             studentIdTimeout = setTimeout(() => {
                 fetch(`/staff/api/check-student/${encodeURIComponent(studentId)}`, {
                     headers: { 'Accept': 'application/json' },
                     credentials: 'same-origin'
                 })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.exists && data.student && !data.already_staff) {
-                        studentInfoCache = data.student;
-                        document.getElementById('add_display_name').textContent = data.student.name;
-                        document.getElementById('add_display_course').textContent = data.student.course || 'N/A';
-                        studentInfoDiv.classList.remove('d-none');
-                        studentIdInput.classList.remove('is-invalid');
-                        studentIdInput.classList.add('is-valid');
-                    } else if (data.already_staff) {
-                        studentInfoDiv.classList.add('d-none');
-                        studentInfoCache = null;
-                        studentIdInput.classList.remove('is-valid');
-                        studentIdInput.classList.add('is-invalid');
-                        const errorDiv = document.getElementById('addStaffError');
-                        if (errorDiv) {
-                            errorDiv.textContent = data.message || 'Student already in staff directory';
-                            errorDiv.classList.remove('d-none');
-                        }
-                    } else {
-                        studentInfoDiv.classList.add('d-none');
-                        studentInfoCache = null;
-                        studentIdInput.classList.remove('is-valid');
-                        studentIdInput.classList.add('is-invalid');
+                .then(res => {
+                    if (!res.ok) {
+                        return res.json().then(data => { throw { status: res.status, data }; });
                     }
+                    return res.json();
                 })
-                .catch(() => {
-                    studentInfoDiv.classList.add('d-none');
-                    studentInfoCache = null;
+                .then(data => {
+                    if (!data.success || !data.student) {
+                        throw { status: 400, data };
+                    }
+
+                    studentInfoCache = data.student;
+                    if (studentNameEl) studentNameEl.textContent = data.student.name || '-';
+                    if (studentCourseEl) studentCourseEl.textContent = data.student.course || 'N/A';
+                    if (studentInfoCard) studentInfoCard.classList.remove('d-none');
+                    if (studentInfoPlaceholder) studentInfoPlaceholder.classList.add('d-none');
+                    this.classList.remove('is-invalid');
+                    this.classList.add('is-valid');
+                    const errorDiv = document.getElementById('addStaffError');
+                    if (errorDiv) errorDiv.classList.add('d-none');
+                })
+                .catch(err => {
+                    console.log('[STAFF] Student lookup failed:', err);
+                    resetStudentInfo();
+                    this.classList.add('is-invalid');
+                    const errorDiv = document.getElementById('addStaffError');
+                    if (!errorDiv) return;
+                    const data = err.data || {};
+                    if (data.already_staff) {
+                        errorDiv.textContent = data.message || 'Student already in staff directory';
+                        errorDiv.classList.remove('d-none');
+                    } else if (err.status === 404) {
+                        errorDiv.textContent = data.message || 'Student not found or inactive';
+                        errorDiv.classList.remove('d-none');
+                    } else if (data.message) {
+                        errorDiv.textContent = data.message;
+                        errorDiv.classList.remove('d-none');
+                    } else if (err.status) {
+                        errorDiv.textContent = 'Unable to verify student record.';
+                        errorDiv.classList.remove('d-none');
+                    } else {
+                        errorDiv.textContent = 'Network error while checking student.';
+                        errorDiv.classList.remove('d-none');
+                    }
                 });
-            }, 500);
+            }, 400);
         });
     }
-    
-    // Add Staff Form
-    const addForm = document.getElementById('addStaffForm');
+
     if (addForm) {
-        addForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const submitBtn = document.getElementById('addStaffSubmit');
-            const errorDiv = document.getElementById('addStaffError');
-            
-            if (submitBtn) submitBtn.disabled = true;
-            if (errorDiv) errorDiv.classList.add('d-none');
-            
-            const formData = new FormData(addForm);
-            
-            fetch(addForm.action, {
-                method: 'POST',
-                headers: { 
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                },
-                credentials: 'same-origin',
-                body: formData
-            })
-            .then(response => {
-                if (response.redirected) {
-                    window.location.href = response.url;
-                    return null;
+        const ajaxSubmitBtn = addForm.querySelector('.js-add-staff-ajax-btn');
+        const setAjaxLoading = (isLoading) => {
+            if (!ajaxSubmitBtn) return;
+            if (isLoading) {
+                ajaxSubmitBtn.dataset.originalText = ajaxSubmitBtn.dataset.originalText || ajaxSubmitBtn.innerHTML;
+                ajaxSubmitBtn.disabled = true;
+                ajaxSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Adding...';
+            } else {
+                ajaxSubmitBtn.disabled = false;
+                if (ajaxSubmitBtn.dataset.originalText) {
+                    ajaxSubmitBtn.innerHTML = ajaxSubmitBtn.dataset.originalText;
                 }
-                const ct = response.headers.get('content-type') || '';
-                if (!ct.includes('application/json')) return null;
-                return response.json();
-            })
-            .then(data => {
-                if (!data) {
-                    if (errorDiv) { errorDiv.textContent = 'Unexpected response from server.'; errorDiv.classList.remove('d-none'); }
-                    return;
-                }
-                if (data.success && data.staff) {
-                    insertOrUpdateRow(data.staff);
-                    addForm.reset();
-                    if (studentInfoDiv) studentInfoDiv.classList.add('d-none');
-                    if (studentIdInput) studentIdInput.classList.remove('is-valid', 'is-invalid');
-                    bootstrap.Modal.getInstance(document.getElementById('addStaffModal')).hide();
-                    showNotification(data.message || 'Staff added successfully.', 'success');
-                } else {
-                    if (errorDiv) {
-                        errorDiv.textContent = data.message || 'Unable to add staff';
-                        errorDiv.classList.remove('d-none');
-                        showNotification(data.message || 'Unable to add staff', 'danger');
-                    }
-                }
-            })
-            .catch(err => {
-                if (errorDiv) {
-                    errorDiv.textContent = 'Network error. Please try again.';
-                    errorDiv.classList.remove('d-none');
-                }
-            })
-            .finally(() => {
-                if (submitBtn) submitBtn.disabled = false;
-            });
-        });
-        
-        // Reset form on modal hide
-        const addModal = document.getElementById('addStaffModal');
-        if (addModal) {
-            addModal.addEventListener('hidden.bs.modal', function() {
-                addForm.reset();
-                if (studentInfoDiv) studentInfoDiv.classList.add('d-none');
-                if (studentIdInput) studentIdInput.classList.remove('is-valid', 'is-invalid');
+            }
+        };
+
+        if (ajaxSubmitBtn) {
+            ajaxSubmitBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                syncRoleValue();
+
                 const errorDiv = document.getElementById('addStaffError');
                 if (errorDiv) errorDiv.classList.add('d-none');
+
+                const formData = new FormData(addForm);
+                setAjaxLoading(true);
+
+                fetch(addForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(response => {
+                    if (response.redirected) {
+                        window.location.href = response.url;
+                        return null;
+                    }
+                    const ct = response.headers.get('content-type') || '';
+                    if (!ct.includes('application/json')) {
+                        return { success: false, message: 'Unexpected response from server.' };
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data) return;
+
+                    if (data.success) {
+                        const modalEl = document.getElementById('addStaffModal');
+                        const modalInstance = bootstrap.Modal.getInstance(modalEl) || bootstrap.Modal.getOrCreateInstance(modalEl);
+                        if (modalInstance) modalInstance.hide();
+                        addForm.reset();
+                        syncRoleValue();
+                        resetStudentInfo();
+                        if (data.staff) {
+                            insertOrUpdateRow(data.staff);
+                        }
+                        
+                        // Show success modal
+                        document.getElementById('successTitle').textContent = 'Staff Added!';
+                        document.getElementById('successMessage').textContent = data.message || 'Staff member added successfully.';
+                        new bootstrap.Modal(document.getElementById('successModal')).show();
+                    } else {
+                        const errorDiv = document.getElementById('addStaffError');
+                        if (errorDiv) {
+                            errorDiv.textContent = data.message || 'Unable to add staff member.';
+                            errorDiv.classList.remove('d-none');
+                        }
+                    }
+                })
+                .catch(err => {
+                    console.error('[STAFF] AJAX add failed:', err);
+                    const errorDiv = document.getElementById('addStaffError');
+                    if (errorDiv) {
+                        errorDiv.textContent = 'Network error. Please try again.';
+                        errorDiv.classList.remove('d-none');
+                    }
+                })
+                .finally(() => setAjaxLoading(false));
             });
         }
+
+        addForm.addEventListener('submit', () => {
+            syncRoleValue();
+        });
+    }
+
+    if (addModal) {
+        addModal.addEventListener('hidden.bs.modal', () => {
+            if (addForm) addForm.reset();
+            resetStudentInfo();
+            const errorDiv = document.getElementById('addStaffError');
+            if (errorDiv) errorDiv.classList.add('d-none');
+            syncRoleValue();
+        });
     }
     
     // Edit Staff
@@ -637,77 +735,144 @@ function initStaffPage() {
         const staffName = btn.dataset.staffName;
         const studentId = btn.dataset.staffStudentId;
         const position = btn.dataset.staffPosition;
-        const department = btn.dataset.staffDepartment;
         const email = btn.dataset.staffEmail;
-        const contact = btn.dataset.staffContact;
         
         document.getElementById('edit_staff_id').value = staffId;
         document.getElementById('edit_staff_student_id').value = studentId;
         document.getElementById('edit_staff_name').value = staffName;
         document.getElementById('edit_staff_position').value = position;
-        document.getElementById('edit_staff_department').value = department;
         document.getElementById('edit_staff_email').value = email;
-        document.getElementById('edit_staff_contact_no').value = contact;
+        document.getElementById('edit_staff_password').value = ''; // Clear password field
         document.getElementById('editStaffForm').action = `/staff/edit/${staffId}`;
+        
+        // Reset password visibility icon
+        const passwordInput = document.getElementById('edit_staff_password');
+        const passwordIcon = document.getElementById('toggleEditPasswordIcon');
+        if (passwordInput && passwordIcon) {
+            passwordInput.type = 'password';
+            passwordIcon.classList.remove('fa-eye-slash');
+            passwordIcon.classList.add('fa-eye');
+        }
         
         new bootstrap.Modal(document.getElementById('editStaffModal')).show();
     }
     
+    // Handle edit form submission - AJAX without page refresh (like students)
     const editForm = document.getElementById('editStaffForm');
-    if (editForm) {
-        editForm.addEventListener('submit', function(e) {
+    const editSubmitBtn = document.querySelector('#editStaffModal button[type="submit"]');
+    
+    if (editSubmitBtn && editForm) {
+        editSubmitBtn.addEventListener('click', function(e) {
             e.preventDefault();
-            const submitBtn = document.getElementById('editStaffSubmit');
-            const errorDiv = document.getElementById('editStaffError');
             
-            if (submitBtn) submitBtn.disabled = true;
-            if (errorDiv) errorDiv.classList.add('d-none');
+            if (!editForm.checkValidity()) {
+                editForm.reportValidity();
+                return;
+            }
             
             const formData = new FormData(editForm);
+            const staffId = document.getElementById('edit_staff_id').value;
             
+            // Show loading state
+            editSubmitBtn.disabled = true;
+            editSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+            
+            // Submit via AJAX
             fetch(editForm.action, {
                 method: 'POST',
+                body: formData,
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                },
-                credentials: 'same-origin',
-                body: formData
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             })
-            .then(res => res.json())
+            .then(response => response.json())
             .then(data => {
-                if (data.success && data.staff) {
-                    insertOrUpdateRow(data.staff);
+                if (data.success) {
+                    // Close modal
                     bootstrap.Modal.getInstance(document.getElementById('editStaffModal')).hide();
-                } else {
-                    if (errorDiv) {
-                        errorDiv.textContent = data.message || 'Unable to update staff';
-                        errorDiv.classList.remove('d-none');
+                    
+                    // Update the table row
+                    const row = document.querySelector(`tr[data-staff-id="${staffId}"]`);
+                    if (row) {
+                        // Update name cell with bold styling
+                        const nameCell = row.querySelector('td:nth-child(1) strong');
+                        if (nameCell) {
+                            nameCell.innerHTML = `<strong>${data.staff.name}</strong>`;
+                        }
+                        
+                        // Update position
+                        const positionCell = row.querySelector('td:nth-child(3)');
+                        if (positionCell) {
+                            positionCell.textContent = data.staff.position || '-';
+                        }
+                        
+                        // Update email
+                        const emailCell = row.querySelector('td:nth-child(4)');
+                        if (emailCell) {
+                            if (data.staff.email) {
+                                emailCell.innerHTML = `<a href="mailto:${data.staff.email}">${data.staff.email}</a>`;
+                            } else {
+                                emailCell.innerHTML = '<span class="text-muted">-</span>';
+                            }
+                        }
+                        
+                        // Add highlight animation
+                        row.style.transition = 'background-color 0.5s';
+                        row.style.backgroundColor = '#d4edda';
+                        setTimeout(() => {
+                            row.style.backgroundColor = '';
+                        }, 2000);
+                        
+                        // Update data attributes for edit button
+                        const editBtn = row.querySelector('.edit-staff');
+                        if (editBtn) {
+                            editBtn.dataset.staffName = data.staff.name;
+                            editBtn.dataset.staffPosition = data.staff.position || '';
+                            editBtn.dataset.staffEmail = data.staff.email || '';
+                        }
                     }
+                    
+                    // Show success modal
+                    document.getElementById('successTitle').textContent = 'Staff Updated!';
+                    document.getElementById('successMessage').textContent = data.message;
+                    new bootstrap.Modal(document.getElementById('successModal')).show();
+                } else {
+                    alert('Error: ' + data.message);
                 }
             })
-            .catch(err => {
-                if (errorDiv) {
-                    errorDiv.textContent = 'Network error. Please try again.';
-                    errorDiv.classList.remove('d-none');
-                }
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while updating the staff member.');
             })
             .finally(() => {
-                if (submitBtn) submitBtn.disabled = false;
+                // Reset button
+                editSubmitBtn.disabled = false;
+                editSubmitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Update Staff';
             });
         });
     }
     
-    // Delete Staff
+    // Delete Staff - Show confirmation modal
+    let deleteStaffId = null;
+    
     function handleDelete(btn) {
-        const staffId = btn.dataset.staffId;
+        deleteStaffId = btn.dataset.staffId;
         const staffName = btn.dataset.staffName;
         
-        if (!confirm(`Are you sure you want to remove "${staffName}" from the staff directory?\n\nThis will not delete the student record.`)) {
-            return;
-        }
+        // Show delete confirmation modal
+        document.getElementById('deleteStaffName').textContent = staffName;
+        new bootstrap.Modal(document.getElementById('deleteModal')).show();
+    }
+    
+    // Confirm delete button handler
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!deleteStaffId) return;
         
-        fetch(`/staff/delete/${staffId}`, {
+        // Close delete modal
+        bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+        
+        // Perform delete
+        fetch(`/staff/delete/${deleteStaffId}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -719,14 +884,29 @@ function initStaffPage() {
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                removeStaffRow(staffId);
-                showNotification(data.message || 'Staff removed.', 'warning');
+                // Remove row with animation
+                const row = document.querySelector(`tr[data-staff-id="${deleteStaffId}"]`);
+                if (row) {
+                    row.style.transition = 'opacity 0.5s';
+                    row.style.opacity = '0';
+                    setTimeout(() => {
+                        removeStaffRow(deleteStaffId);
+                    }, 500);
+                }
+                
+                // Show success modal
+                document.getElementById('successTitle').textContent = 'Staff Removed!';
+                document.getElementById('successMessage').textContent = data.message || 'Staff member removed successfully.';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
             } else {
                 showNotification(data.message || 'Error removing staff', 'danger');
             }
         })
-        .catch(() => showNotification('An error occurred while removing the staff member.', 'danger'));
-    }
+        .catch(() => showNotification('An error occurred while removing the staff member.', 'danger'))
+        .finally(() => {
+            deleteStaffId = null;
+        });
+    });
     
     // Bind handlers to existing rows
     function bindRowHandlers(row) {
@@ -739,13 +919,6 @@ function initStaffPage() {
     
     document.querySelectorAll('.staff-row').forEach(row => bindRowHandlers(row));
     
-    // Auto-submit on department filter change
-    const deptSelect = document.getElementById('department');
-    if (deptSelect) {
-        deptSelect.addEventListener('change', function() {
-            this.closest('form').submit();
-        });
-    }
 }
 
 if (document.readyState === 'loading') {
@@ -763,6 +936,22 @@ function showNotification(message, type) {
     notification.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
     document.body.appendChild(notification);
     setTimeout(() => { if (notification.parentNode) notification.remove(); }, 5000);
+}
+
+// Toggle password visibility
+function togglePasswordVisibility(inputId, iconId) {
+    const passwordInput = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        passwordInput.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
 }
 </script>
 {% endblock %}

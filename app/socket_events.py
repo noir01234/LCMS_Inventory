@@ -233,9 +233,7 @@ def _staff_payload(staff):
         'student_id': staff.student_id,
         'name': staff.name,
         'position': staff.position,
-        'department': staff.department,
         'email': staff.email,
-        'contact_no': staff.contact_no,
         'created_at': staff.created_at.strftime('%B %d, %Y') if staff.created_at else '',
     }
 

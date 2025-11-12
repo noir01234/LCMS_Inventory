@@ -383,3 +383,45 @@ def api_books():
         'id': b.book_id,
         'text': f"{b.book_id} - {b.title} by {b.author} (Available: {b.available_copies})"
     } for b in books])
+
+@transactions_bp.route('/clear-all', methods=['POST'])
+@login_required
+def clear_all():
+    """Admin-only route to clear all transactions and reset book availability"""
+    # Check if user is admin
+    if not current_user.is_admin():
+        return jsonify({'success': False, 'message': 'Unauthorized: Admin access required'}), 403
+    
+    try:
+        # Get count before deletion
+        count = Transaction.query.count()
+        
+        # Get all unreturned transactions to update book availability
+        unreturned = Transaction.query.filter_by(return_date=None).all()
+        
+        # Update book availability for unreturned books
+        for trans in unreturned:
+            book = Book.query.get(trans.book_id)
+            if book:
+                book.available_copies = min(book.available_copies + 1, book.quantity)
+        
+        # Delete all transactions
+        Transaction.query.delete()
+        
+        # Commit changes
+        db.session.commit()
+        
+        # Broadcast book updates
+        for trans in unreturned:
+            book = Book.query.get(trans.book_id)
+            if book:
+                broadcast_book_updated(book)
+        
+        return jsonify({
+            'success': True, 
+            'message': f'Successfully cleared {count} transaction(s) and updated book availability'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500

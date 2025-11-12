@@ -293,6 +293,7 @@ def time_in(session_id):
             'id': att.id,
             'student_id': att.student_id,
             'student_name': student.name,
+            'student_course': student.course,
             'session_id': att.session_id,
             'date': att.date.isoformat(),
             'time_in': att.time_in.strftime('%H:%M'),

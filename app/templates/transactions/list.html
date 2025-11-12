@@ -14,10 +14,15 @@
                                 </h1>
                                 <p class="text-muted mb-0">Manage book borrowing and returns</p>
                         </div>
-                        <div>
+                        <div class="d-flex gap-2">
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#scanBorrowModal">
                                         <i class="fas fa-barcode me-2"></i>Scan
                                 </button>
+                                {% if current_user.is_admin() %}
+                                <button type="button" class="btn btn-danger" onclick="confirmClearAll()">
+                                        <i class="fas fa-trash-alt me-2"></i>Clear All
+                                </button>
+                                {% endif %}
                         </div>
                 </div>
         </div>
@@ -491,5 +496,49 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// Clear All Transactions - Global function for onclick
+async function confirmClearAll() {
+    if (!confirm('⚠️ WARNING: This will permanently delete ALL transaction records.\n\nThis action CANNOT be undone.\n\nAre you absolutely sure?')) {
+        return;
+    }
+    
+    if (!confirm('This is your FINAL confirmation.\n\nDelete all ' + document.querySelectorAll('#transactionsTable tbody tr').length + ' transaction(s)?')) {
+        return;
+    }
+
+    try {
+        const resp = await fetch("{{ url_for('transactions.clear_all') }}", {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        
+        if (data.success) {
+            // Clear the table
+            const tbody = document.querySelector('#transactionsTable tbody');
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-5">No transactions found</td></tr>';
+            
+            // Show success message
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-success alert-dismissible fade show';
+            alertDiv.innerHTML = `
+                <i class="fas fa-check-circle me-2"></i>${data.message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.querySelector('.card-body').insertBefore(alertDiv, document.querySelector('.card-body').firstChild);
+            
+            // Auto-dismiss after 5 seconds
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 5000);
+        } else {
+            throw new Error(data.message || 'Failed to clear transactions');
+        }
+    } catch(err) {
+        alert('Error: ' + (err.message || 'Failed to clear transactions'));
+    }
+}
 </script>
 {% endblock %}

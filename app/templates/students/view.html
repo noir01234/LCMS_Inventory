@@ -1,141 +1,306 @@
 {% extends "base.html" %}
-{% block title %}Student Profile - LCMS{% endblock %}
+
+{% block title %}{{ student.name }} - Student Profile{% endblock %}
 {% block page_title %}Student Profile{% endblock %}
 
 {% block content %}
-<div class="row g-3 mb-4">
-  <div class="col-lg-4">
-    <div class="card">
-      <div class="card-header">
-        <i class="fas fa-id-card me-2"></i>Student Info
-      </div>
-      <div class="card-body">
-        <div class="d-flex align-items-start">
-          <div class="me-3">
-            <div class="user-avatar" style="width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary-color);color:#fff;font-size:1.25rem;">
-              {{ student.first_name[0]|upper }}{{ student.last_name[0]|upper }}
-            </div>
-          </div>
-          <div>
-            <div class="h5 mb-1">{{ student.first_name }} {{ student.last_name }}</div>
-            <div class="text-muted">ID: {{ student.student_id }}</div>
-            <div class="text-muted">Course: {{ student.course }}</div>
-            <div class="text-muted">Department: {{ student.department }}</div>
-            {% if student.contact_no %}
-            <div class="text-muted"><i class="fas fa-phone me-1"></i>{{ student.contact_no }}</div>
-            {% endif %}
-            <div class="text-muted">Registered: {{ student.created_at.strftime('%b %d, %Y') if student.created_at else 'N/A' }}</div>
-          </div>
-        </div>
-      </div>
+<div class="container-fluid">
+    <!-- Back Button -->
+    <div class="mb-3">
+        <a href="{{ url_for('students.list_students') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Students
+        </a>
     </div>
-  </div>
-  <div class="col-lg-8">
-    <div class="card">
-      <div class="card-header">
-        <i class="fas fa-chart-line me-2"></i>Overview
-      </div>
-      <div class="card-body">
-        <div class="row text-center g-3">
-          <div class="col-md-3">
-            <div class="stats-card p-3">
-              <div class="stats-icon success"><i class="fas fa-arrow-up"></i></div>
-              <div class="h4 mb-0">{{ student.active_borrowings or 0 }}</div>
-              <small class="text-muted">Active Borrowings</small>
+
+    <!-- Student Profile Card -->
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <!-- Basic Information Card -->
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        <div class="rounded-circle bg-primary text-white mx-auto d-flex align-items-center justify-content-center" 
+                             style="width: 120px; height: 120px; font-size: 3rem; font-weight: bold;">
+                            {{ student.name[0].upper() }}
+                        </div>
+                    </div>
+                    <h3 class="mb-1">{{ student.name }}</h3>
+                    <p class="text-muted mb-3">
+                        <span class="badge bg-secondary">{{ student.student_id }}</span>
+                    </p>
+                    <div class="mb-3">
+                        {% if student.is_active %}
+                        <span class="badge bg-success px-3 py-2">
+                            <i class="fas fa-check-circle me-1"></i>Active Student
+                        </span>
+                        {% else %}
+                        <span class="badge bg-danger px-3 py-2">
+                            <i class="fas fa-times-circle me-1"></i>Inactive
+                        </span>
+                        {% endif %}
+                        
+                        {% if student.is_staff %}
+                        <span class="badge bg-info px-3 py-2">
+                            <i class="fas fa-user-tie me-1"></i>Staff Member
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    {% if current_user.can_manage_students() %}
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-primary" 
+                                data-bs-toggle="modal" 
+                                data-bs-target="#editStudentModal"
+                                onclick="showEditModal('{{ student.student_id }}', '{{ student.name }}', '{{ student.course }}', '{{ student.department }}', '{{ student.contact_no or '' }}')">
+                            <i class="fas fa-edit me-2"></i>Edit Student
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
             </div>
-          </div>
-          <div class="col-md-3">
-            <div class="stats-card p-3">
-              <div class="stats-icon primary"><i class="fas fa-book"></i></div>
-              <div class="h4 mb-0">{{ student.total_borrowings or 0 }}</div>
-              <small class="text-muted">Total Borrowed</small>
+
+            <!-- Quick Stats -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-header bg-primary text-white">
+                    <i class="fas fa-chart-bar me-2"></i>Quick Stats
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">Active Borrowings:</span>
+                        <strong class="text-warning">{{ student.active_borrowings }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">Total Borrowings:</span>
+                        <strong class="text-primary">{{ student.total_borrowings }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Member Since:</span>
+                        <strong>{{ student.created_at.strftime('%b %Y') if student.created_at else 'N/A' }}</strong>
+                    </div>
+                </div>
             </div>
-          </div>
-          <div class="col-md-3">
-            <div class="stats-card p-3">
-              <div class="stats-icon warning"><i class="fas fa-clock"></i></div>
-              <div class="h4 mb-0">{{ student.attendance_count or 0 }}</div>
-              <small class="text-muted">Attendance</small>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="stats-card p-3">
-              <div class="stats-icon danger"><i class="fas fa-coins"></i></div>
-              <div class="h4 mb-0">₱{{ '%.2f' % (student.total_fines or 0) }}</div>
-              <small class="text-muted">Total Fines</small>
-            </div>
-          </div>
         </div>
-      </div>
+
+        <div class="col-lg-8">
+            <!-- Detailed Information -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-info-circle text-primary me-2"></i>Student Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Student ID</label>
+                            <div class="fw-bold">{{ student.student_id }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Full Name</label>
+                            <div class="fw-bold">{{ student.name }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">First Name</label>
+                            <div class="fw-bold">{{ student.first_name or '-' }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Last Name</label>
+                            <div class="fw-bold">{{ student.last_name or '-' }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Course</label>
+                            <div>
+                                <span class="badge bg-info">{{ student.course }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Department</label>
+                            <div class="fw-bold">{{ student.department }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Contact Number</label>
+                            <div class="fw-bold">
+                                {% if student.contact_no %}
+                                <i class="fas fa-phone me-2 text-success"></i>{{ student.contact_no }}
+                                {% else %}
+                                <span class="text-muted">Not provided</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Registration Date</label>
+                            <div class="fw-bold">
+                                <i class="fas fa-calendar me-2 text-primary"></i>
+                                {{ student.created_at.strftime('%B %d, %Y') if student.created_at else 'N/A' }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Borrowing History -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-book-reader text-primary me-2"></i>Borrowing History
+                    </h5>
+                    <span class="badge bg-primary">{{ student.total_borrowings }} Total</span>
+                </div>
+                <div class="card-body">
+                    {% if student.total_borrowings > 0 %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        This student has borrowed <strong>{{ student.total_borrowings }}</strong> book(s) in total.
+                        Currently has <strong>{{ student.active_borrowings }}</strong> active borrowing(s).
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-book fa-3x mb-3 opacity-25"></i>
+                        <p class="mb-0">No borrowing history yet</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Attendance Summary -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clipboard-check text-primary me-2"></i>Library Attendance
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-calendar-check fa-3x mb-3 opacity-25"></i>
+                        <p class="mb-0">Attendance records will be displayed here</p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card">
-      <div class="card-header"><i class="fas fa-history me-2"></i>Recent Transactions</div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Book</th>
-                <th>Borrowed</th>
-                <th>Due</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% if transactions and transactions|length > 0 %}
-                {% for t in transactions[:10] %}
-                <tr>
-                  <td class="fw-medium">{{ t.book.title if t.book else t.book_id }}</td>
-                  <td>{{ t.borrow_date.strftime('%b %d, %Y') }}</td>
-                  <td>{{ t.due_date.strftime('%b %d, %Y') }}</td>
-                  <td>
-                    {% if t.return_date %}
-                      <span class="badge bg-success">Returned</span>
-                    {% else %}
-                      <span class="badge bg-warning text-dark">Borrowed</span>
-                    {% endif %}
-                  </td>
-                </tr>
-                {% endfor %}
-              {% else %}
-                <tr>
-                  <td colspan="4" class="text-center text-muted py-4">No transactions yet</td>
-                </tr>
-              {% endif %}
-            </tbody>
-          </table>
+<!-- Edit Student Modal (if user has permission) -->
+{% if current_user.can_manage_students() %}
+<div class="modal fade" id="editStudentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Student</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editStudentForm" method="POST" action="">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <input type="hidden" id="edit_student_id" name="student_id">
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-user text-warning me-2"></i>Full Name *
+                            </label>
+                            <input type="text" class="form-control" id="edit_name" name="name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-graduation-cap text-warning me-2"></i>Course *
+                            </label>
+                            <select class="form-select" id="edit_course" name="course" required>
+                                <option value="">-- Select Course --</option>
+                                <option value="BSCS">BSCS</option>
+                                <option value="BSIT">BSIT</option>
+                                <option value="BSBA">BSBA</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-building text-warning me-2"></i>Department *
+                            </label>
+                            <input type="text" class="form-control" id="edit_department" name="department" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">
+                                <i class="fas fa-phone text-warning me-2"></i>Contact Number
+                            </label>
+                            <input type="text" class="form-control" id="edit_contact" name="contact_no">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-warning text-white">
+                        <i class="fas fa-save me-2"></i>Update Student
+                    </button>
+                </div>
+            </form>
         </div>
-      </div>
     </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card">
-      <div class="card-header"><i class="fas fa-coins me-2"></i>Fines Summary</div>
-      <div class="card-body">
-        {% set total_fines = 0 %}
-        {% if transactions %}
-          {% for t in transactions %}
-            {% if t.fine %}
-              {% set total_fines = total_fines + t.fine %}
-            {% endif %}
-          {% endfor %}
-        {% endif %}
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <div class="h5 mb-0">Total Fines</div>
-            <small class="text-muted">All-time accumulated</small>
-          </div>
-          <div class="display-6">₱{{ '%.2f' % total_fines }}</div>
-        </div>
-        <hr>
-        <div class="text-muted small">Note: Fines are calculated at ₱10 per overdue day.</div>
-      </div>
-    </div>
-  </div>
 </div>
+
+<script>
+function showEditModal(studentId, name, course, department, contact) {
+    document.getElementById('edit_student_id').value = studentId;
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_course').value = course;
+    document.getElementById('edit_department').value = department;
+    document.getElementById('edit_contact').value = contact;
+    document.getElementById('editStudentForm').action = `/students/edit/${studentId}`;
+}
+
+// Handle form submission with AJAX
+document.getElementById('editStudentForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const formData = new FormData(form);
+    const submitBtn = form.querySelector('button[type="submit"]');
+    
+    // Disable button
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+    
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editStudentModal'));
+            modal.hide();
+            
+            // Refresh page to show updated data
+            window.location.reload();
+        } else {
+            alert(data.message || 'Error updating student');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating the student.');
+    })
+    .finally(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Update Student';
+    });
+});
+
+// Auto-fill department based on course
+document.getElementById('edit_course')?.addEventListener('change', function() {
+    const course = this.value;
+    const deptField = document.getElementById('edit_department');
+    
+    if (course === 'BSIT' || course === 'BSCS') {
+        deptField.value = 'Computer Education Department (CED)';
+    } else if (course === 'BSBA') {
+        deptField.value = 'Business Education Department (BED)';
+    }
+});
+</script>
+{% endif %}
 {% endblock %}
