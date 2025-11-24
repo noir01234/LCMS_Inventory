@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Students with Sanctions - LCMS{% endblock %}
+{% block page_title %}Students with Sanctions{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-users me-2" style="color: var(--primary-color);"></i>
+        Students with Applicable Sanctions
+      </h1>
+      <p class="text-muted mb-0">Students who meet the sanction rule conditions</p>
+    </div>
+    <a href="{{ url_for('sanctions.list_rules') }}" class="btn btn-outline-primary">
+      <i class="fas fa-arrow-left me-2"></i>Back to Rules
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    {% if student_sanctions %}
+    <div class="alert alert-info">
+      <i class="fas fa-exclamation-triangle me-2"></i>
+      <strong>{{ student_sanctions|length }}</strong> student(s) currently have applicable sanctions based on active rules.
+    </div>
+    
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Course & Department</th>
+            <th>Applicable Rules</th>
+            <th>Total Penalty</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in student_sanctions %}
+          <tr>
+            <td>
+              <strong>{{ item.student.name }}</strong><br>
+              <small class="text-muted">{{ item.student.student_id }}</small>
+            </td>
+            <td>
+              <span class="badge bg-secondary">{{ item.student.course }}</span><br>
+              <small>{{ item.student.department }}</small>
+            </td>
+            <td>
+              {% for rule in item.rules %}
+              <span class="badge bg-info mb-1">
+                {{ rule.rule_name }}: {{ rule.quantity }} {{ rule.unit }}(s)
+              </span><br>
+              {% endfor %}
+            </td>
+            <td>
+              <h5 class="mb-0" style="color: var(--primary-color);">
+                <strong>{{ item.total_quantity }}</strong> rim(s)
+              </h5>
+            </td>
+            <td class="text-end">
+              <a href="{{ url_for('students.view_student', student_id=item.student.student_id) }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-eye me-1"></i>View Profile
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="fas fa-check-circle fa-4x mb-3 d-block" style="color: var(--primary-color);"></i>
+      <h5>No Students with Sanctions</h5>
+      <p>All students are currently meeting the requirements. No active sanction rules are being triggered.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if student_sanctions %}
+<div class="card mt-4">
+  <div class="card-header bg-info text-white">
+    <i class="fas fa-info-circle me-2"></i>Sanction Summary
+  </div>
+  <div class="card-body">
+    <div class="row text-center">
+      <div class="col-md-4">
+        <h2 style="color: var(--primary-color);">{{ student_sanctions|length }}</h2>
+        <p class="text-muted">Students Affected</p>
+      </div>
+      <div class="col-md-4">
+        <h2 style="color: var(--primary-color);">{{ student_sanctions|sum(attribute='total_quantity') }}</h2>
+        <p class="text-muted">Total Rims Required</p>
+      </div>
+      <div class="col-md-4">
+        <h2 style="color: var(--primary-color);">{{ student_sanctions|map(attribute='rules')|map('length')|sum }}</h2>
+        <p class="text-muted">Total Rule Violations</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,2069 @@
+{% extends "base.html" %}
+
+{% block title %}Circulation Desk - LCMS{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Professional Circulation System Design */
+    :root {
+        --circ-primary: #4FB0D1;
+        --circ-success: #10b981;
+        --circ-warning: #f59e0b;
+        --circ-danger: #ef4444;
+        --circ-info: #3b82f6;
+        --circ-dark: #1e293b;
+        --circ-light: #f8fafc;
+    }
+
+    /* Dashboard Stats Cards */
+    .stat-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        border: 1px solid #e2e8f0;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px rgba(79, 176, 209, 0.15);
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, var(--stat-color) 0%, var(--stat-color-light) 100%);
+    }
+
+    .stat-card.active { --stat-color: #f59e0b; --stat-color-light: #fbbf24; }
+    .stat-card.overdue { --stat-color: #ef4444; --stat-color-light: #f87171; }
+    .stat-card.today { --stat-color: #10b981; --stat-color-light: #34d399; }
+    .stat-card.total { --stat-color: #4FB0D1; --stat-color-light: #7dd3ed; }
+
+    .stat-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.75rem;
+        background: linear-gradient(135deg, var(--stat-color), var(--stat-color-light));
+        color: white;
+        box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+    }
+
+    .stat-value {
+        font-size: 2.25rem;
+        font-weight: 700;
+        color: var(--circ-dark);
+        margin: 0;
+        line-height: 1;
+    }
+
+    .stat-label {
+        font-size: 0.875rem;
+        color: #64748b;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-top: 0.5rem;
+    }
+
+    .stat-trend {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 6px;
+        font-weight: 600;
+        margin-top: 0.5rem;
+    }
+
+    .stat-trend.up {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .stat-trend.down {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    /* Quick Action Panel */
+    .quick-actions {
+        background: linear-gradient(135deg, #4FB0D1 0%, #3a9fbe 100%);
+        border-radius: 16px;
+        padding: 2rem;
+        color: white;
+        box-shadow: 0 12px 24px rgba(79, 176, 209, 0.2);
+    }
+
+    .quick-action-btn {
+        background: rgba(255,255,255,0.15);
+        border: 2px solid rgba(255,255,255,0.3);
+        color: white;
+        padding: 1rem 1.5rem;
+        border-radius: 12px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(10px);
+    }
+
+    .quick-action-btn:hover {
+        background: rgba(255,255,255,0.25);
+        border-color: rgba(255,255,255,0.5);
+        transform: translateY(-2px);
+        color: white;
+    }
+
+    .quick-action-btn i {
+        font-size: 1.5rem;
+        display: block;
+        margin-bottom: 0.5rem;
+    }
+
+    /* Advanced Filters */
+    .filter-panel {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        border: 1px solid #e2e8f0;
+        margin-bottom: 1.5rem;
+    }
+
+    .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: #eff6ff;
+        color: #1e40af;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .filter-chip .remove {
+        cursor: pointer;
+        color: #3b82f6;
+        font-weight: 700;
+    }
+
+    /* Professional Table */
+    .circ-table {
+        background: white;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        border: 1px solid #e2e8f0;
+    }
+
+    .circ-table table {
+        margin-bottom: 0;
+    }
+
+    .circ-table thead {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    }
+
+    .circ-table thead th {
+        border: none;
+        color: var(--circ-dark);
+        font-weight: 600;
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 1rem;
+    }
+
+    .circ-table tbody tr {
+        border-bottom: 1px solid #f1f5f9;
+        transition: all 0.2s ease;
+    }
+
+    .circ-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    .circ-table tbody td {
+        padding: 1rem;
+        vertical-align: middle;
+        border: none;
+    }
+
+    /* Transaction Card (mobile-first alternative) */
+    .trans-card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.25rem;
+        border: 1px solid #e2e8f0;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    .trans-card:hover {
+        box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+        border-color: var(--circ-primary);
+    }
+
+    /* Status Badges */
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        border: 2px solid;
+    }
+
+    .status-badge.borrowed {
+        background: #fef3c7;
+        color: #92400e;
+        border-color: #fbbf24;
+    }
+
+    .status-badge.returned {
+        background: #d1fae5;
+        color: #065f46;
+        border-color: #10b981;
+    }
+
+    .status-badge.overdue {
+        background: #fee2e2;
+        color: #991b1b;
+        border-color: #ef4444;
+    }
+
+    .status-badge.archived {
+        background: #f3f4f6;
+        color: #374151;
+        border-color: #9ca3af;
+    }
+
+    .status-badge i {
+        font-size: 0.75rem;
+    }
+
+    /* User Info Display */
+    .user-info {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, var(--circ-primary), #3a9fbe);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 700;
+        font-size: 0.875rem;
+    }
+
+    .user-details .name {
+        font-weight: 600;
+        color: var(--circ-dark);
+        font-size: 0.9375rem;
+        margin: 0;
+    }
+
+    .user-details .id {
+        font-size: 0.8125rem;
+        color: #64748b;
+        margin: 0;
+    }
+
+    /* Action Buttons */
+    .action-btn {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+        border: 2px solid;
+    }
+
+    .action-btn.return {
+        background: white;
+        color: var(--circ-success);
+        border-color: var(--circ-success);
+    }
+
+    .action-btn.return:hover {
+        background: var(--circ-success);
+        color: white;
+    }
+
+    .action-btn.extend {
+        background: white;
+        color: var(--circ-info);
+        border-color: var(--circ-info);
+    }
+
+    .action-btn.extend:hover {
+        background: var(--circ-info);
+        color: white;
+    }
+
+    /* Timeline Indicator */
+    .timeline-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 0.5rem;
+        animation: pulse 2s infinite;
+    }
+
+    .timeline-dot.active {
+        background: #f59e0b;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+    }
+
+    .timeline-dot.overdue {
+        background: #ef4444;
+        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2);
+    }
+
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+
+    /* Fine Display */
+    .fine-amount {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 0.9375rem;
+    }
+
+    .fine-amount.has-fine {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .fine-amount.no-fine {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
+    /* Scan Modal Design */
+    .scan-modal .modal-content {
+        border-radius: 20px;
+        border: none;
+        box-shadow: 0 24px 48px rgba(0,0,0,0.2);
+    }
+
+    .scan-modal .modal-header {
+        background: linear-gradient(135deg, #4FB0D1 0%, #3a9fbe 100%);
+        color: white;
+        border-radius: 20px 20px 0 0;
+        padding: 1.5rem 2rem;
+        border: none;
+    }
+
+    .scan-modal .modal-body {
+        padding: 2rem;
+    }
+
+    .scan-input-group {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .scan-input {
+        width: 100%;
+        padding: 1rem 1rem 1rem 3.5rem;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        font-size: 1.125rem;
+        transition: all 0.3s ease;
+    }
+
+    .scan-input:focus {
+        border-color: var(--circ-primary);
+        box-shadow: 0 0 0 4px rgba(79, 176, 209, 0.1);
+        outline: none;
+    }
+
+    .scan-icon {
+        position: absolute;
+        left: 1.25rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--circ-primary);
+        font-size: 1.25rem;
+    }
+
+    .validation-result {
+        padding: 1rem;
+        border-radius: 12px;
+        margin-top: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .validation-result.success {
+        background: #d1fae5;
+        border: 2px solid #10b981;
+        color: #065f46;
+    }
+
+    .validation-result.error {
+        background: #fee2e2;
+        border: 2px solid #ef4444;
+        color: #991b1b;
+    }
+
+    /* Step Indicator */
+    .step-indicator {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+    }
+
+    .step {
+        flex: 1;
+        text-align: center;
+        position: relative;
+    }
+
+    .step::before {
+        content: '';
+        position: absolute;
+        top: 20px;
+        left: 50%;
+        right: -50%;
+        height: 2px;
+        background: #e2e8f0;
+        z-index: 0;
+    }
+
+    .step:last-child::before {
+        display: none;
+    }
+
+    .step-number {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #e2e8f0;
+        color: #94a3b8;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        position: relative;
+        z-index: 1;
+        margin-bottom: 0.5rem;
+    }
+
+    .step.active .step-number {
+        background: var(--circ-primary);
+        color: white;
+        box-shadow: 0 0 0 4px rgba(79, 176, 209, 0.2);
+    }
+
+    .step.completed .step-number {
+        background: var(--circ-success);
+        color: white;
+    }
+
+    .step-label {
+        font-size: 0.875rem;
+        color: #64748b;
+        font-weight: 500;
+    }
+
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+    }
+
+    .empty-state-icon {
+        width: 120px;
+        height: 120px;
+        margin: 0 auto 1.5rem;
+        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        color: #cbd5e1;
+    }
+
+    .empty-state h3 {
+        color: var(--circ-dark);
+        margin-bottom: 0.5rem;
+    }
+
+    .empty-state p {
+        color: #64748b;
+        margin-bottom: 1.5rem;
+    }
+
+    /* Loading Skeleton */
+    .skeleton {
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 200% 100%;
+        animation: loading 1.5s infinite;
+        border-radius: 8px;
+    }
+
+    @keyframes loading {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .stat-card {
+            margin-bottom: 1rem;
+        }
+
+        .circ-table {
+            display: none;
+        }
+
+        .trans-card {
+            display: block;
+        }
+    }
+
+    @media (min-width: 769px) {
+        .trans-card {
+            display: none;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Quick Actions Panel -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="quick-actions">
+            <div class="row align-items-center">
+                <div class="col-lg-3">
+                    <h3 class="mb-2 fw-bold">Circulation Desk</h3>
+                    <p class="mb-0 opacity-75">{{ current_user.name }}</p>
+                </div>
+                <div class="col-lg-9">
+                    <div class="row g-3">
+                        <div class="col-md-4 col-6">
+                            <button class="quick-action-btn w-100" data-bs-toggle="modal" data-bs-target="#scanBorrowModal">
+                                <i class="fas fa-qrcode"></i>
+                                <div>Scan to Borrow</div>
+                            </button>
+                        </div>
+                        <div class="col-md-4 col-6">
+                            <button class="quick-action-btn w-100" data-bs-toggle="modal" data-bs-target="#quickReturnModal">
+                                <i class="fas fa-undo-alt"></i>
+                                <div>Quick Return</div>
+                            </button>
+                        </div>
+                        <div class="col-md-4 col-6">
+                            <button class="quick-action-btn w-100" onclick="filterOverdue()">
+                                <i class="fas fa-clock"></i>
+                                <div>View Overdue</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Advanced Filters -->
+<div class="filter-panel">
+    <div class="row g-3 align-items-end">
+        <div class="col-lg-3 col-md-4">
+            <label class="form-label fw-semibold small text-uppercase text-muted">Status</label>
+            <select id="statusFilter" class="form-select">
+                <option value="">All Transactions</option>
+                <option value="active">Active Loans</option>
+                <option value="returned">Returned</option>
+                <option value="overdue">Overdue</option>
+            </select>
+        </div>
+        <div class="col-lg-3 col-md-4">
+            <label class="form-label fw-semibold small text-uppercase text-muted">School Year</label>
+            <select id="schoolYearFilter" class="form-select">
+                <option value="">All Years</option>
+                {% for sy in school_year_choices %}
+                <option value="{{ sy }}">{{ sy }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-3 col-md-4">
+            <label class="form-label fw-semibold small text-uppercase text-muted">Semester</label>
+            <select id="semesterFilter" class="form-select">
+                <option value="">All Semesters</option>
+                {% for sem in semester_choices %}
+                <option value="{{ sem }}">{{ sem }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <label class="form-label fw-semibold small text-uppercase text-muted">Search</label>
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0">
+                    <i class="fas fa-search text-muted"></i>
+                </span>
+                <input id="searchFilter" type="text" class="form-control border-start-0 ps-0" placeholder="Student, Book, ID..." />
+            </div>
+        </div>
+    </div>
+    <div class="mt-3 d-flex align-items-center justify-content-between">
+        <div class="d-flex gap-2 flex-wrap" id="activeFilters">
+            <!-- Active filters will appear here -->
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="showArchivedFilter" {% if show_archived %}checked{% endif %}>
+                <label class="form-check-label small text-muted" for="showArchivedFilter">Show Archived</label>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">
+                <i class="fas fa-times me-1"></i>Clear All
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Transactions Table (Desktop) -->
+<div class="circ-table">
+    <table class="table mb-0" id="transactionsTable">
+        <thead>
+            <tr>
+                <th width="80">ID</th>
+                <th width="170">Student</th>
+                <th width="200">Book</th>
+                <th width="100">Borrowed</th>
+                <th width="100">Due Date</th>
+                <th width="100">Return Date</th>
+                <th width="90">Status</th>
+                <th width="70">Fine</th>
+                <th width="100">In Charge</th>
+                <th width="110">Semester</th>
+                <th width="130" class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in transactions.items %}
+            <tr id="trans_row_{{ t.trans_id }}" data-trans-id="{{ t.trans_id }}">
+                <td>
+                    <span class="text-muted small fw-semibold">#{{ t.trans_id }}</span>
+                </td>
+                <td>
+                    <div class="user-info">
+                        <div class="user-avatar">
+                            {{ t.student.name[0].upper() }}
+                        </div>
+                        <div class="user-details">
+                            <p class="name">{{ t.student.name }}</p>
+                            <p class="id">{{ t.student.student_id }}</p>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <div>
+                        <p class="fw-semibold mb-1 text-dark">{{ t.book.title }}</p>
+                        <p class="small text-muted mb-0">
+                            <i class="fas fa-barcode me-1"></i>{{ t.book.book_id }}
+                        </p>
+                        <p class="small text-muted mb-0">
+                            <i class="fas fa-user-edit me-1"></i>{{ t.book.author }}
+                        </p>
+                    </div>
+                </td>
+                <td>
+                    <div class="small">
+                        <div class="fw-semibold text-dark">
+                            {{ t.borrow_date.strftime('%b %d, %Y') }}
+                        </div>
+                        <div class="text-muted">
+                            {{ t.borrow_date.strftime('%I:%M %p') }}
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    {% if not t.is_returned %}
+                    <div class="d-flex align-items-center">
+                        {% if t.is_overdue %}
+                        <span class="timeline-dot overdue"></span>
+                        {% else %}
+                        <span class="timeline-dot active"></span>
+                        {% endif %}
+                        <div>
+                            <div class="fw-semibold {{ 'text-danger' if t.is_overdue else 'text-warning' }}">
+                                {{ t.due_date.strftime('%b %d, %Y') }}
+                            </div>
+                            <div class="small text-muted">
+                                {% if t.is_overdue %}
+                                Overdue
+                                {% else %}
+                                Active
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="small text-muted">
+                        <div>Returned</div>
+                        <div>{{ t.return_date.strftime('%b %d, %Y') }}</div>
+                    </div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if t.return_date %}
+                    <div class="small">
+                        <div class="fw-semibold text-success">
+                            {{ t.return_date.strftime('%b %d, %Y') }}
+                        </div>
+                        <div class="text-muted">
+                            {{ t.return_date.strftime('%I:%M %p') }}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="small text-muted text-center">—</div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if t.is_archived %}
+                    <span class="status-badge archived">
+                        <i class="fas fa-archive"></i>
+                        Archived
+                    </span>
+                    {% elif t.is_returned %}
+                    <span class="status-badge returned">
+                        <i class="fas fa-check-circle"></i>
+                        Returned
+                    </span>
+                    {% elif t.is_overdue %}
+                    <span class="status-badge overdue">
+                        <i class="fas fa-exclamation-circle"></i>
+                        Overdue
+                    </span>
+                    {% else %}
+                    <span class="status-badge borrowed">
+                        <i class="fas fa-book-reader"></i>
+                        Borrowed
+                    </span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if t.fine and t.fine > 0 %}
+                    <span class="fine-amount has-fine">
+                        <i class="fas fa-peso-sign"></i>{{ '%.2f'|format(t.fine) }}
+                    </span>
+                    {% else %}
+                    <span class="fine-amount no-fine">
+                        ₱0.00
+                    </span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="small">
+                        <i class="fas fa-user-tie text-primary me-1"></i>
+                        <span class="fw-semibold">{{ t.processed_by or 'System Administrator' }}</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="small">
+                        <div class="fw-semibold text-dark">{{ t.semester or '-' }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ t.school_year or '-' }}</div>
+                    </div>
+                </td>
+                <td class="text-end">
+                    <div class="d-flex gap-2 justify-content-end">
+                        {% if not t.is_returned and not t.is_archived %}
+                        <button class="action-btn return btn-return" data-trans-id="{{ t.trans_id }}">
+                            <i class="fas fa-check me-1"></i>Return
+                        </button>
+                        <button class="action-btn extend btn-extend" data-trans-id="{{ t.trans_id }}">
+                            <i class="fas fa-clock me-1"></i>Extend
+                        </button>
+                        {% elif t.is_returned and not t.is_archived %}
+                        {% if current_user.is_admin() %}
+                        <button class="btn btn-sm btn-outline-secondary btn-archive" data-trans-id="{{ t.trans_id }}">
+                            <i class="fas fa-archive me-1"></i>Archive
+                        </button>
+                        {% endif %}
+                        {% elif t.is_archived %}
+                        {% if current_user.is_admin() %}
+                        <button class="btn btn-sm btn-outline-info btn-unarchive" data-trans-id="{{ t.trans_id }}">
+                            <i class="fas fa-box-open me-1"></i>Unarchive
+                        </button>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="8">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <i class="fas fa-inbox"></i>
+                        </div>
+                        <h3>No Transactions Found</h3>
+                        <p>Try adjusting your filters or start a new transaction</p>
+                        <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#scanBorrowModal">
+                            <i class="fas fa-plus me-2"></i>New Transaction
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if transactions.pages > 1 %}
+    <div class="p-3 border-top">
+        <nav aria-label="Transactions pagination">
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not transactions.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('transactions.list_transactions', page=transactions.prev_num, status=status, search=search) }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link fw-semibold">Page {{ transactions.page }} of {{ transactions.pages }}</span>
+                </li>
+                <li class="page-item {% if not transactions.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('transactions.list_transactions', page=transactions.next_num, status=status, search=search) }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Transaction Cards (Mobile) -->
+{% for t in transactions.items %}
+<div class="trans-card">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <span class="text-muted small">#{{ t.trans_id }}</span>
+            {% if t.is_archived %}
+            <span class="status-badge archived ms-2">Archived</span>
+            {% elif t.is_returned %}
+            <span class="status-badge returned ms-2">Returned</span>
+            {% elif t.is_overdue %}
+            <span class="status-badge overdue ms-2">Overdue</span>
+            {% else %}
+            <span class="status-badge borrowed ms-2">Borrowed</span>
+            {% endif %}
+        </div>
+        {% if t.fine and t.fine > 0 %}
+        <span class="fine-amount has-fine">₱{{ '%.2f'|format(t.fine) }}</span>
+        {% endif %}
+    </div>
+
+    <div class="mb-3">
+        <div class="user-info mb-2">
+            <div class="user-avatar">{{ t.student.name[0].upper() }}</div>
+            <div class="user-details">
+                <p class="name">{{ t.student.name }}</p>
+                <p class="id">{{ t.student.student_id }}</p>
+            </div>
+        </div>
+        <div class="ps-5">
+            <p class="fw-semibold mb-1">{{ t.book.title }}</p>
+            <p class="small text-muted mb-0">{{ t.book.author }}</p>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center">
+        <div class="small text-muted">
+            <div><strong>Borrowed:</strong> {{ t.borrow_date.strftime('%b %d, %Y') }}</div>
+            <div><strong>Due:</strong> {{ t.due_date.strftime('%b %d, %Y') }}</div>
+        </div>
+        <div class="d-flex gap-2">
+            {% if not t.is_returned and not t.is_archived %}
+            <button class="action-btn return btn-return" data-trans-id="{{ t.trans_id }}">
+                <i class="fas fa-check"></i>
+            </button>
+            <button class="action-btn extend btn-extend" data-trans-id="{{ t.trans_id }}">
+                <i class="fas fa-clock"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Scan to Borrow Modal -->
+<div class="modal fade scan-modal" id="scanBorrowModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="max-height: 90vh;">
+            <div class="modal-header">
+                <h4 class="modal-title fw-bold mb-0">
+                    <i class="fas fa-qrcode me-2"></i>Borrow Transaction
+                </h4>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="overflow-y: auto; max-height: calc(90vh - 140px);">
+                <!-- Step Indicator -->
+                <div class="step-indicator">
+                    <div class="step active" id="step1">
+                        <div class="step-number">1</div>
+                        <div class="step-label">Student ID</div>
+                    </div>
+                    <div class="step" id="step2">
+                        <div class="step-number">2</div>
+                        <div class="step-label">Book ID</div>
+                    </div>
+                    <div class="step" id="step3">
+                        <div class="step-number">3</div>
+                        <div class="step-label">Confirm</div>
+                    </div>
+                </div>
+
+                <form id="borrowForm">
+                    <!-- Step 1: Student ID -->
+                    <div class="step-content" id="content1">
+                        <div class="scan-input-group">
+                            <i class="fas fa-user scan-icon"></i>
+                            <input type="text" class="scan-input" id="studentIdInput" placeholder="Scan or enter Student ID" autofocus>
+                        </div>
+                        <div id="studentValidation"></div>
+                    </div>
+
+                    <!-- Step 2: Book ID -->
+                    <div class="step-content" id="content2" style="display: none;">
+                        <div class="scan-input-group">
+                            <i class="fas fa-book scan-icon"></i>
+                            <input type="text" class="scan-input" id="bookIdInput" placeholder="Scan or enter Book Accession Number">
+                        </div>
+                        <div id="bookValidation"></div>
+                    </div>
+
+                    <!-- Step 3: Confirmation -->
+                    <div class="step-content" id="content3" style="display: none;">
+                        <div class="row g-3">
+                            <!-- Student Information -->
+                            <div class="col-md-6">
+                                <div class="card h-100">
+                                    <div class="card-header bg-primary text-white">
+                                        <h6 class="mb-0"><i class="fas fa-user me-2"></i>Student Information</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <small class="text-muted">Student ID</small>
+                                        <p class="mb-2 fw-semibold" id="confirmStudentId">-</p>
+                                        <small class="text-muted">Name</small>
+                                        <p class="mb-0 fw-semibold" id="confirmStudentName">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Book Information -->
+                            <div class="col-md-6">
+                                <div class="card h-100">
+                                    <div class="card-header bg-success text-white">
+                                        <h6 class="mb-0"><i class="fas fa-book me-2"></i>Book Information</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <small class="text-muted">Accession No.</small>
+                                        <p class="mb-2 fw-semibold" id="confirmBookId">-</p>
+                                        <small class="text-muted">Title</small>
+                                        <p class="mb-2 fw-semibold" id="confirmBookTitle">-</p>
+                                        <small class="text-muted">Author</small>
+                                        <p class="mb-0" id="confirmBookAuthor">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Transaction Details -->
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header bg-info text-white">
+                                        <h6 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Transaction Details</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <small class="text-muted">Borrow Date</small>
+                                                <p class="mb-0 fw-semibold" id="confirmBorrowDate">-</p>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <small class="text-muted">Due Date</small>
+                                                <p class="mb-0 fw-semibold text-danger" id="confirmDueDate">-</p>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <small class="text-muted">In Charge</small>
+                                                <p class="mb-0 fw-semibold" id="confirmStaff">{{ current_user.name }}</p>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label fw-semibold small mb-1">Due in (days)</label>
+                                                <input type="number" class="form-control form-control-sm" id="dueDays" value="14" min="1" max="90" onchange="updateDueDate()">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Settings -->
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">School Year</label>
+                                <select class="form-select" id="schoolYear">
+                                    {% for sy in school_year_choices %}
+                                    <option value="{{ sy }}" {% if sy == current_school_year %}selected{% endif %}>{{ sy }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Notes (optional)</label>
+                                <input type="text" class="form-control" id="notes" placeholder="Add notes here...">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-warning" onclick="resetScanForm()">
+                    <i class="fas fa-redo me-1"></i>Reset
+                </button>
+                <button type="button" class="btn btn-success" id="confirmBtn" onclick="confirmBorrow()">
+                    <i class="fas fa-check me-1"></i>Confirm Borrow
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Return Modal -->
+<div class="modal fade scan-modal" id="quickReturnModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title fw-bold mb-0">
+                    <i class="fas fa-undo-alt me-2"></i>Quick Return
+                </h4>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-white-50 mb-3">Scan or enter the book's accession number to process return</p>
+                
+                <div class="scan-input-group">
+                    <i class="fas fa-barcode scan-icon"></i>
+                    <input type="text" class="scan-input" id="returnBookIdInput" placeholder="Scan or enter Book Accession Number" autofocus>
+                </div>
+                <div id="returnValidation"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="confirmReturnBtn" onclick="confirmQuickReturn()" disabled>
+                    <i class="fas fa-check me-1"></i>Confirm Return
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Return Book Modal -->
+<div class="modal fade" id="returnModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle me-2"></i>Return Book
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="returnModalContent">
+                    <!-- Content will be populated dynamically -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="confirmReturnBtnModal" onclick="processReturn()">
+                    <i class="fas fa-check me-1"></i>Confirm Return
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Extend Due Date Modal -->
+<div class="modal fade" id="extendModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #4FB0D1, #39a3bf); color: white;">
+                <h5 class="modal-title">
+                    <i class="fas fa-clock me-2"></i>Extend Due Date
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="extendModalContent">
+                    <!-- Content will be populated dynamically -->
+                </div>
+                
+                <div class="mt-3">
+                    <label class="form-label fw-semibold">Extend by how many days?</label>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <button class="btn btn-outline-primary w-100" onclick="setExtendDays(3)">3 Days</button>
+                        </div>
+                        <div class="col-4">
+                            <button class="btn btn-outline-primary w-100" onclick="setExtendDays(7)">7 Days</button>
+                        </div>
+                        <div class="col-4">
+                            <button class="btn btn-outline-primary w-100" onclick="setExtendDays(14)">14 Days</button>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <input type="number" class="form-control" id="customExtendDays" placeholder="Or enter custom days" min="1" max="90">
+                    </div>
+                </div>
+                
+                <div class="alert alert-info mt-3 mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <small>Extension applies business days (excludes weekends)</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmExtendBtn" onclick="processExtend()">
+                    <i class="fas fa-clock me-1"></i>Extend Due Date
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-body text-center py-5">
+                <div class="mb-4">
+                    <div class="success-checkmark">
+                        <div class="check-icon">
+                            <span class="icon-line line-tip"></span>
+                            <span class="icon-line line-long"></span>
+                            <div class="icon-circle"></div>
+                            <div class="icon-fix"></div>
+                        </div>
+                    </div>
+                </div>
+                <h3 class="fw-bold text-success mb-3" id="successTitle">Success!</h3>
+                <p class="text-muted mb-4" id="successMessage">Operation completed successfully</p>
+                <button type="button" class="btn btn-success px-4" data-bs-dismiss="modal">
+                    <i class="fas fa-check me-2"></i>Done
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Success Modal Animation */
+.success-checkmark {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto;
+}
+
+.success-checkmark .check-icon {
+    width: 80px;
+    height: 80px;
+    position: relative;
+    border-radius: 50%;
+    box-sizing: content-box;
+    border: 4px solid #4bb543;
+}
+
+.success-checkmark .check-icon::before {
+    top: 3px;
+    left: -2px;
+    width: 30px;
+    transform-origin: 100% 50%;
+    border-radius: 100px 0 0 100px;
+}
+
+.success-checkmark .check-icon::after {
+    top: 0;
+    left: 30px;
+    width: 60px;
+    transform-origin: 0 50%;
+    border-radius: 0 100px 100px 0;
+    animation: rotate-circle 4.25s ease-in;
+}
+
+.success-checkmark .check-icon::before, .success-checkmark .check-icon::after {
+    content: '';
+    height: 100px;
+    position: absolute;
+    background: #fff;
+    transform: rotate(-45deg);
+}
+
+.success-checkmark .check-icon .icon-line {
+    height: 5px;
+    background-color: #4bb543;
+    display: block;
+    border-radius: 2px;
+    position: absolute;
+    z-index: 10;
+}
+
+.success-checkmark .check-icon .icon-line.line-tip {
+    top: 46px;
+    left: 14px;
+    width: 25px;
+    transform: rotate(45deg);
+    animation: icon-line-tip 0.75s;
+}
+
+.success-checkmark .check-icon .icon-line.line-long {
+    top: 38px;
+    right: 8px;
+    width: 47px;
+    transform: rotate(-45deg);
+    animation: icon-line-long 0.75s;
+}
+
+.success-checkmark .check-icon .icon-circle {
+    top: -4px;
+    left: -4px;
+    z-index: 10;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    position: absolute;
+    box-sizing: content-box;
+    border: 4px solid rgba(76, 175, 80, .5);
+}
+
+.success-checkmark .check-icon .icon-fix {
+    top: 8px;
+    width: 5px;
+    left: 26px;
+    z-index: 1;
+    height: 85px;
+    position: absolute;
+    transform: rotate(-45deg);
+    background-color: #fff;
+}
+
+@keyframes rotate-circle {
+    0% {
+        transform: rotate(-45deg);
+    }
+    5% {
+        transform: rotate(-45deg);
+    }
+    12% {
+        transform: rotate(-405deg);
+    }
+    100% {
+        transform: rotate(-405deg);
+    }
+}
+
+@keyframes icon-line-tip {
+    0% {
+        width: 0;
+        left: 1px;
+        top: 19px;
+    }
+    54% {
+        width: 0;
+        left: 1px;
+        top: 19px;
+    }
+    70% {
+        width: 50px;
+        left: -8px;
+        top: 37px;
+    }
+    84% {
+        width: 17px;
+        left: 21px;
+        top: 48px;
+    }
+    100% {
+        width: 25px;
+        left: 14px;
+        top: 46px;
+    }
+}
+
+@keyframes icon-line-long {
+    0% {
+        width: 0;
+        right: 46px;
+        top: 54px;
+    }
+    65% {
+        width: 0;
+        right: 46px;
+        top: 54px;
+    }
+    84% {
+        width: 55px;
+        right: 0px;
+        top: 35px;
+    }
+    100% {
+        width: 47px;
+        right: 8px;
+        top: 38px;
+    }
+}
+</style>
+
+<!-- Include your existing return/extend modals and scripts -->
+<!-- ... (keep existing modal and script code) ... -->
+
+<script>
+// Professional Circulation Desk JavaScript
+let currentStep = 1;
+let validatedStudent = null;
+let validatedBook = null;
+
+// Barcode scanner sound effect (double beep)
+function playScanSound() {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    
+    // First beep (higher pitch)
+    const osc1 = audioContext.createOscillator();
+    const gain1 = audioContext.createGain();
+    
+    osc1.connect(gain1);
+    gain1.connect(audioContext.destination);
+    
+    osc1.frequency.value = 2000;
+    osc1.type = 'square';
+    
+    gain1.gain.setValueAtTime(0.15, audioContext.currentTime);
+    gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+    
+    osc1.start(audioContext.currentTime);
+    osc1.stop(audioContext.currentTime + 0.05);
+    
+    // Second beep (slightly lower pitch, slight delay)
+    const osc2 = audioContext.createOscillator();
+    const gain2 = audioContext.createGain();
+    
+    osc2.connect(gain2);
+    gain2.connect(audioContext.destination);
+    
+    osc2.frequency.value = 1800;
+    osc2.type = 'square';
+    
+    gain2.gain.setValueAtTime(0.15, audioContext.currentTime + 0.06);
+    gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.11);
+    
+    osc2.start(audioContext.currentTime + 0.06);
+    osc2.stop(audioContext.currentTime + 0.11);
+}
+
+function nextStep() {
+    if (currentStep === 1 && validatedStudent) {
+        showStep(2);
+        document.getElementById('bookIdInput').focus();
+    } else if (currentStep === 2 && validatedBook) {
+        showStep(3);
+    }
+}
+
+function showStep(stepNumber) {
+    // Hide all steps
+    document.querySelectorAll('.step-content').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.step').forEach(el => {
+        el.classList.remove('active', 'completed');
+    });
+
+    // Show current step
+    document.getElementById('content' + stepNumber).style.display = 'block';
+    document.getElementById('step' + stepNumber).classList.add('active');
+
+    // Mark previous steps as completed
+    for (let i = 1; i < stepNumber; i++) {
+        document.getElementById('step' + i).classList.add('completed');
+    }
+
+    currentStep = stepNumber;
+    
+    // Populate confirmation details in step 3
+    if (stepNumber === 3) {
+        populateConfirmationDetails();
+    }
+}
+
+function populateConfirmationDetails() {
+    if (!validatedStudent || !validatedBook) return;
+    
+    // Student info
+    document.getElementById('confirmStudentId').textContent = validatedStudent.id;
+    document.getElementById('confirmStudentName').textContent = validatedStudent.name;
+    
+    // Book info
+    document.getElementById('confirmBookId').textContent = validatedBook.id;
+    document.getElementById('confirmBookTitle').textContent = validatedBook.title;
+    document.getElementById('confirmBookAuthor').textContent = validatedBook.author || 'N/A';
+    
+    // Transaction dates
+    updateDueDate();
+}
+
+function updateDueDate() {
+    const today = new Date();
+    const dueDays = parseInt(document.getElementById('dueDays').value) || 14;
+    const dueDate = new Date(today);
+    dueDate.setDate(dueDate.getDate() + dueDays);
+    
+    const formatDate = (date) => {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+    };
+    
+    document.getElementById('confirmBorrowDate').textContent = formatDate(today);
+    document.getElementById('confirmDueDate').textContent = formatDate(dueDate);
+}
+
+function resetScanForm() {
+    // Reset all inputs
+    document.getElementById('studentIdInput').value = '';
+    document.getElementById('bookIdInput').value = '';
+    document.getElementById('dueDays').value = '7';
+    document.getElementById('notes').value = '';
+    
+    // Clear validations
+    document.getElementById('studentValidation').innerHTML = '';
+    document.getElementById('bookValidation').innerHTML = '';
+    
+    // Reset validation states
+    validatedStudent = null;
+    validatedBook = null;
+    
+    // Go back to step 1
+    showStep(1);
+    document.getElementById('studentIdInput').focus();
+}
+
+// Student ID validation with Enter key support
+document.getElementById('studentIdInput')?.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        playScanSound(); // Play sound on Enter
+        if (validatedStudent) {
+            nextStep();
+        }
+    }
+});
+
+let studentValidationTimeout = null;
+
+document.getElementById('studentIdInput')?.addEventListener('input', function(e) {
+    const studentId = e.target.value.trim();
+    const validationDiv = document.getElementById('studentValidation');
+    
+    // Clear previous timeout
+    if (studentValidationTimeout) {
+        clearTimeout(studentValidationTimeout);
+    }
+    
+    if (studentId.length >= 3) {
+        validationDiv.innerHTML = '<div class="text-center"><span class="spinner-border spinner-border-sm"></span> Validating...</div>';
+        
+        // Add slight delay to allow barcode scanner to finish
+        studentValidationTimeout = setTimeout(() => {
+            console.log('Searching for student:', studentId);
+            
+            fetch(`{{ url_for("transactions.api_students") }}?q=${encodeURIComponent(studentId)}`)
+                .then(r => r.json())
+                .then(data => {
+                    console.log('API response:', data);
+                    if (data.length > 0) {
+                        const student = data[0];
+                        // Extract name from text (format: "ID - Name (Course)")
+                        const namePart = student.text.split(' - ')[1];
+                        const name = namePart ? namePart.split(' (')[0] : student.text;
+                        validatedStudent = { id: student.id, name: name, fullText: student.text };
+                        validationDiv.innerHTML = `
+                            <div class="validation-result success">
+                                <i class="fas fa-check-circle fa-2x"></i>
+                                <div>
+                                    <strong>${student.text}</strong>
+                                    <p class="mb-0 small">Valid Student - Press Enter</p>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        validatedStudent = null;
+                        validationDiv.innerHTML = `
+                            <div class="validation-result error">
+                                <i class="fas fa-times-circle fa-2x"></i>
+                                <div>
+                                    <strong>Student Not Found</strong>
+                                    <p class="mb-0 small">ID: ${studentId}</p>
+                                </div>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(err => {
+                    console.error('Validation error:', err);
+                    validatedStudent = null;
+                    validationDiv.innerHTML = '<div class="text-danger">Error validating student</div>';
+                });
+        }, 300); // 300ms delay for barcode scanner
+    } else {
+        validatedStudent = null;
+        validationDiv.innerHTML = '';
+    }
+});
+
+// Book ID validation with Enter key support
+document.getElementById('bookIdInput')?.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        playScanSound(); // Play sound on Enter
+        if (validatedBook) {
+            nextStep();
+        }
+    }
+});
+
+document.getElementById('bookIdInput')?.addEventListener('input', function(e) {
+    const bookId = e.target.value.trim();
+    const validationDiv = document.getElementById('bookValidation');
+    
+    if (bookId.length >= 3) {
+        validationDiv.innerHTML = '<div class="text-center"><span class="spinner-border spinner-border-sm"></span> Validating...</div>';
+        
+        fetch(`{{ url_for("transactions.api_books") }}?q=${encodeURIComponent(bookId)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.length > 0) {
+                    const book = data[0];
+                    // Extract title and author from text (format: "ID - Title by Author")
+                    const bookInfo = book.text.split(' - ');
+                    const titleAuthor = bookInfo.length > 1 ? bookInfo[1].split(' by ') : [book.text, 'Unknown'];
+                    validatedBook = { 
+                        id: book.id, 
+                        title: titleAuthor[0],
+                        author: titleAuthor[1] || 'Unknown',
+                        name: book.text.split(' - ')[0]
+                    };
+                    validationDiv.innerHTML = `
+                        <div class="validation-result success">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                            <div>
+                                <strong>${book.text}</strong>
+                                <p class="mb-0 small">Available - Press Enter</p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    validatedBook = null;
+                    validationDiv.innerHTML = `
+                        <div class="validation-result error">
+                            <i class="fas fa-times-circle fa-2x"></i>
+                            <div>
+                                <strong>Book Not Available</strong>
+                                <p class="mb-0 small">Check accession number or availability</p>
+                            </div>
+                        </div>
+                    `;
+                }
+            })
+            .catch(() => {
+                validatedBook = null;
+                validationDiv.innerHTML = '<div class="text-danger">Error validating book</div>';
+            });
+    } else {
+        validatedBook = null;
+        validationDiv.innerHTML = '';
+    }
+});
+
+function confirmBorrow() {
+    if (!validatedStudent || !validatedBook) {
+        alert('Please validate both student and book first');
+        return;
+    }
+    
+    const dueDays = document.getElementById('dueDays').value;
+    const schoolYear = document.getElementById('schoolYear').value;
+    const notes = document.getElementById('notes').value;
+    
+    const btn = document.getElementById('confirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+    
+    // Submit transaction using the scan route format
+    const formData = new URLSearchParams({
+        'student_id': validatedStudent.id,
+        'book_ids': validatedBook.id,
+        'due_days': dueDays,
+        'staff_id': '{{ current_staff_id or "" }}',
+        'school_year': schoolYear,
+        'semester': '{{ current_semester }}',
+        'notes': notes
+    });
+    
+    fetch('{{ url_for("transactions.scan_borrow") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Close scan modal
+            const scanModal = bootstrap.Modal.getInstance(document.getElementById('scanBorrowModal'));
+            scanModal.hide();
+            
+            // Show success modal
+            document.getElementById('successTitle').textContent = 'Book Borrowed Successfully!';
+            document.getElementById('successMessage').textContent = `${validatedStudent.name} borrowed "${validatedBook.title}" successfully.`;
+            const successModal = new bootstrap.Modal(document.getElementById('successModal'));
+            successModal.show();
+            
+            // Reload after modal closes
+            document.getElementById('successModal').addEventListener('hidden.bs.modal', function() {
+                location.reload();
+            }, { once: true });
+        } else {
+            alert(data.message || 'Error processing transaction');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check me-1"></i>Confirm Borrow';
+        }
+    })
+    .catch(() => {
+        alert('Error processing transaction');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check me-1"></i>Confirm Borrow';
+    });
+}
+
+// Filter management
+function clearFilters() {
+    document.getElementById('statusFilter').value = '';
+    document.getElementById('schoolYearFilter').value = '';
+    document.getElementById('semesterFilter').value = '';
+    document.getElementById('searchFilter').value = '';
+    document.getElementById('showArchivedFilter').checked = false;
+    location.href = '{{ url_for("transactions.list_transactions") }}';
+}
+
+// Reset modal on close
+document.getElementById('scanBorrowModal')?.addEventListener('hidden.bs.modal', function() {
+    currentStep = 1;
+    validatedStudent = null;
+    validatedBook = null;
+    showStep(1);
+    document.getElementById('studentIdInput').value = '';
+    document.getElementById('bookIdInput').value = '';
+    document.getElementById('studentValidation').innerHTML = '';
+    document.getElementById('bookValidation').innerHTML = '';
+});
+
+// Quick Return Modal handlers
+document.getElementById('quickReturnModal')?.addEventListener('shown.bs.modal', function() {
+    document.getElementById('returnBookIdInput')?.focus();
+});
+
+document.getElementById('returnBookIdInput')?.addEventListener('input', function(e) {
+    const bookId = e.target.value.trim();
+    if (bookId.length >= 3) {
+        // Find active transaction for this book
+        fetch(`/api/transactions/find-active?book_id=${bookId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.success && data.transaction) {
+                    const t = data.transaction;
+                    document.getElementById('returnValidation').innerHTML = `
+                        <div class="validation-result success">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                            <div>
+                                <strong>${t.book_title}</strong>
+                                <p class="mb-0 small">Borrowed by: ${t.student_name} (${t.student_id})</p>
+                                <p class="mb-0 small">Due: ${t.due_date}</p>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('confirmReturnBtn').disabled = false;
+                    document.getElementById('confirmReturnBtn').setAttribute('data-trans-id', t.trans_id);
+                } else {
+                    document.getElementById('returnValidation').innerHTML = `
+                        <div class="validation-result error">
+                            <i class="fas fa-times-circle fa-2x"></i>
+                            <div>
+                                <strong>No active loan found</strong>
+                                <p class="mb-0 small">This book is not currently borrowed</p>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('confirmReturnBtn').disabled = true;
+                }
+            })
+            .catch(() => {
+                document.getElementById('returnValidation').innerHTML = `
+                    <div class="validation-result error">
+                        <i class="fas fa-exclamation-circle fa-2x"></i>
+                        <div>
+                            <strong>Error</strong>
+                            <p class="mb-0 small">Could not verify book status</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('confirmReturnBtn').disabled = true;
+            });
+    }
+});
+
+function confirmQuickReturn() {
+    const transId = document.getElementById('confirmReturnBtn').getAttribute('data-trans-id');
+    if (transId) {
+        fetch(`/transactions/return/${transId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert('Book returned successfully!');
+                location.reload();
+            } else {
+                alert(data.message || 'Error processing return');
+            }
+        })
+        .catch(() => {
+            alert('Error processing return. Please try again.');
+        });
+    }
+}
+
+// Filter to overdue transactions
+function filterOverdue() {
+    document.getElementById('statusFilter').value = 'overdue';
+    applyFilters();
+}
+
+// Apply filters and reload page (search is handled by live search)
+function applyFilters() {
+    const status = document.getElementById('statusFilter').value;
+    const schoolYear = document.getElementById('schoolYearFilter').value;
+    const semester = document.getElementById('semesterFilter').value;
+    const showArchived = document.getElementById('showArchivedFilter').checked;
+    
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (schoolYear) params.append('school_year', schoolYear);
+    if (semester) params.append('semester', semester);
+    if (showArchived) params.append('show_archived', 'true');
+    
+    window.location.href = '{{ url_for("transactions.list_transactions") }}?' + params.toString();
+}
+
+// Auto-apply filters on change
+document.getElementById('statusFilter')?.addEventListener('change', applyFilters);
+document.getElementById('schoolYearFilter')?.addEventListener('change', applyFilters);
+document.getElementById('semesterFilter')?.addEventListener('change', applyFilters);
+document.getElementById('showArchivedFilter')?.addEventListener('change', applyFilters);
+
+// Return button handlers
+let currentTransactionId = null;
+let currentTransactionData = null;
+
+document.querySelectorAll('.btn-return').forEach(btn => {
+    btn.addEventListener('click', function() {
+        currentTransactionId = this.getAttribute('data-trans-id');
+        const row = this.closest('tr');
+        
+        // Get transaction details from the row
+        const studentName = row.querySelector('.user-details .name').textContent;
+        const studentId = row.querySelector('.user-details .id').textContent;
+        const bookTitle = row.querySelector('td:nth-child(3) .fw-semibold').textContent;
+        const borrowDate = row.querySelector('td:nth-child(4) .fw-semibold').textContent;
+        const dueDate = row.querySelector('td:nth-child(5)').textContent.trim();
+        const fine = row.querySelector('td:nth-child(7)').textContent.trim();
+        
+        // Populate modal
+        document.getElementById('returnModalContent').innerHTML = `
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Student Information</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="user-avatar me-2" style="width:40px;height:40px;font-size:1rem;">
+                            ${studentName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <div class="fw-semibold">${studentName}</div>
+                            <small class="text-muted">${studentId}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Book Information</h6>
+                    <div class="fw-semibold mb-1">${bookTitle}</div>
+                    <div class="small text-muted">
+                        <div><i class="fas fa-calendar me-2"></i>Borrowed: ${borrowDate}</div>
+                        <div><i class="fas fa-calendar-check me-2"></i>Due: ${dueDate}</div>
+                    </div>
+                </div>
+            </div>
+            
+            ${fine !== '₱0.00' ? `
+                <div class="alert alert-warning mb-0">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Fine Due: ${fine}</strong>
+                    <p class="mb-0 small mt-1">This fine will be recorded upon return</p>
+                </div>
+            ` : ''}
+        `;
+        
+        // Show modal
+        new bootstrap.Modal(document.getElementById('returnModal')).show();
+    });
+});
+
+// Extend button handlers
+document.querySelectorAll('.btn-extend').forEach(btn => {
+    btn.addEventListener('click', function() {
+        currentTransactionId = this.getAttribute('data-trans-id');
+        const row = this.closest('tr');
+        
+        // Get transaction details from the row
+        const studentName = row.querySelector('.user-details .name').textContent;
+        const studentId = row.querySelector('.user-details .id').textContent;
+        const bookTitle = row.querySelector('td:nth-child(3) .fw-semibold').textContent;
+        const dueDate = row.querySelector('td:nth-child(5)').textContent.trim();
+        
+        // Populate modal
+        document.getElementById('extendModalContent').innerHTML = `
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Transaction Details</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="user-avatar me-2" style="width:40px;height:40px;font-size:1rem;">
+                            ${studentName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <div class="fw-semibold">${studentName}</div>
+                            <small class="text-muted">${studentId}</small>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <div class="fw-semibold mb-1">${bookTitle}</div>
+                        <small class="text-muted">
+                            <i class="fas fa-calendar-check me-1"></i>Current Due: ${dueDate}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Clear custom input
+        document.getElementById('customExtendDays').value = '';
+        
+        // Show modal
+        new bootstrap.Modal(document.getElementById('extendModal')).show();
+    });
+});
+
+// Helper function to set extend days
+function setExtendDays(days) {
+    document.getElementById('customExtendDays').value = days;
+}
+
+// Process return
+function processReturn() {
+    if (!currentTransactionId) return;
+    
+    const btn = document.getElementById('confirmReturnBtnModal');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+    
+    returnBook(currentTransactionId);
+}
+
+// Process extend
+function processExtend() {
+    if (!currentTransactionId) return;
+    
+    const days = parseInt(document.getElementById('customExtendDays').value);
+    
+    if (!days || days < 1 || days > 90) {
+        alert('Please enter a valid number of days (1-90)');
+        return;
+    }
+    
+    const btn = document.getElementById('confirmExtendBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Extending...';
+    
+    extendDueDate(currentTransactionId, days);
+}
+
+// Return book function
+function returnBook(transId) {
+    fetch(`{{ url_for("transactions.return_book", trans_id=0) }}`.replace('0', transId), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Close return modal
+            const returnModal = bootstrap.Modal.getInstance(document.getElementById('returnModal'));
+            if (returnModal) returnModal.hide();
+            
+            // Show success modal
+            document.getElementById('successTitle').textContent = 'Book Returned Successfully!';
+            document.getElementById('successMessage').textContent = 'The book has been returned and is now available for borrowing.';
+            const successModal = new bootstrap.Modal(document.getElementById('successModal'));
+            successModal.show();
+            
+            // Reload after modal closes
+            document.getElementById('successModal').addEventListener('hidden.bs.modal', function() {
+                location.reload();
+            }, { once: true });
+        } else {
+            alert(data.message || 'Error returning book');
+        }
+    })
+    .catch(() => {
+        alert('Error returning book. Please try again.');
+    });
+}
+
+// Extend due date function
+function extendDueDate(transId, days) {
+    const formData = new FormData();
+    formData.append('extend_days', days);
+    
+    fetch(`{{ url_for("transactions.extend_due_date", trans_id=0) }}`.replace('0', transId), {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Close extend modal
+            const extendModal = bootstrap.Modal.getInstance(document.getElementById('extendModal'));
+            if (extendModal) extendModal.hide();
+            
+            // Show success modal
+            document.getElementById('successTitle').textContent = 'Due Date Extended!';
+            document.getElementById('successMessage').textContent = `The due date has been successfully extended by ${days} business days.`;
+            const successModal = new bootstrap.Modal(document.getElementById('successModal'));
+            successModal.show();
+            
+            // Reload after modal closes
+            document.getElementById('successModal').addEventListener('hidden.bs.modal', function() {
+                location.reload();
+            }, { once: true });
+        } else {
+            alert(data.message || 'Error extending due date');
+        }
+    })
+    .catch(() => {
+        alert('Error extending due date. Please try again.');
+    });
+}
+
+// Live search - filter table rows without page reload
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchFilter');
+    
+    if (searchInput) {
+        console.log('Search input found, attaching listener');
+        
+        searchInput.addEventListener('keyup', function(e) {
+            console.log('Search triggered:', this.value);
+            
+            const searchTerm = this.value.toLowerCase().trim();
+            const tableRows = document.querySelectorAll('#transactionsTable tbody tr[data-trans-id]');
+            let visibleCount = 0;
+            
+            console.log('Found rows:', tableRows.length);
+            
+            tableRows.forEach(row => {
+                const rowText = row.textContent.toLowerCase();
+                const matches = rowText.includes(searchTerm);
+                
+                if (matches) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            // Handle empty state
+            let existingEmptyRow = document.querySelector('#transactionsTable tbody tr.search-empty');
+            
+            if (visibleCount === 0 && searchTerm && tableRows.length > 0) {
+                if (!existingEmptyRow) {
+                    const tbody = document.querySelector('#transactionsTable tbody');
+                    const newEmptyRow = document.createElement('tr');
+                    newEmptyRow.className = 'search-empty';
+                    newEmptyRow.innerHTML = `
+                        <td colspan="8">
+                            <div class="empty-state py-4">
+                                <div class="empty-state-icon" style="width:80px;height:80px;margin:0 auto 1rem;font-size:2rem;">
+                                    <i class="fas fa-search"></i>
+                                </div>
+                                <h5>No results found</h5>
+                                <p class="text-muted">No transactions match "${searchTerm}"</p>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(newEmptyRow);
+                } else {
+                    existingEmptyRow.querySelector('.text-muted').textContent = `No transactions match "${searchTerm}"`;
+                }
+            } else if (existingEmptyRow) {
+                existingEmptyRow.remove();
+            }
+        });
+    } else {
+        console.error('Search input not found!');
+    }
+});
+
+</script>
+{% endblock %}

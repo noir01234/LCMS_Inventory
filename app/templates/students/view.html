@@ -5,6 +5,12 @@
 
 {% block content %}
 <div class="container-fluid">
+    {% if request.args.get('cleared') == '1' %}
+    <div class="alert alert-success d-flex align-items-center" role="alert">
+        <i class="fas fa-check-circle me-2"></i>
+        <div>Sanctions cleared for the selected period.</div>
+    </div>
+    {% endif %}
     <!-- Back Button -->
     <div class="mb-3">
         <a href="{{ url_for('students.list_students') }}" class="btn btn-outline-secondary">
@@ -49,9 +55,14 @@
                     {% if current_user.can_manage_students() %}
                     <div class="d-grid gap-2">
                         <button class="btn btn-primary" 
-                                data-bs-toggle="modal" 
-                                data-bs-target="#editStudentModal"
-                                onclick="showEditModal('{{ student.student_id }}', '{{ student.name }}', '{{ student.course }}', '{{ student.department }}', '{{ student.contact_no or '' }}')">
+                            data-bs-toggle="modal" 
+                            data-bs-target="#editStudentModal"
+                            onclick="showEditModalFromButton(this)"
+                            data-id="{{ student.student_id }}"
+                            data-name="{{ student.name }}"
+                            data-course="{{ student.course }}"
+                            data-department="{{ student.department }}"
+                            data-contact="{{ student.contact_no or '' }}">
                             <i class="fas fa-edit me-2"></i>Edit Student
                         </button>
                     </div>
@@ -82,6 +93,31 @@
         </div>
 
         <div class="col-lg-8">
+            <!-- Period Switcher -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <form method="GET" class="row g-2 align-items-end">
+                        <input type="hidden" name="_" value="{{ (current_date.timestamp() | int) }}">
+                        <div class="col-md-5">
+                            <label class="form-label fw-medium"><i class="fas fa-layer-group text-primary me-2"></i>Semester</label>
+                            <select class="form-select" name="semester">
+                                {% set sem = selected_semester or get_current_semester() %}
+                                {% for opt in ['1st Semester','2nd Semester','Summer'] %}
+                                <option value="{{ opt }}" {% if sem == opt %}selected{% endif %}>{{ opt }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-medium"><i class="fas fa-calendar-alt text-primary me-2"></i>School Year</label>
+                            <input type="text" class="form-control" name="school_year" value="{{ selected_school_year or get_current_school_year() }}" placeholder="YYYY-YYYY">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button class="btn btn-primary" type="submit"><i class="fas fa-filter me-2"></i>Apply</button>
+                        </div>
+                    </form>
+                    <small class="text-muted">Viewing records for <strong>{{ selected_semester }}</strong>, <strong>{{ selected_school_year }}</strong></small>
+                </div>
+            </div>
             <!-- Detailed Information -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-white">
@@ -138,42 +174,305 @@
                 </div>
             </div>
 
-            <!-- Borrowing History -->
+            <!-- Staff Information (if student is staff) -->
+            {% if student.is_staff and student.staff_info %}
+            <div class="card shadow-sm mb-4 border-primary">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-user-tie me-2"></i>Staff Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Position</label>
+                            <div class="fw-bold">
+                                <i class="fas fa-briefcase me-2 text-primary"></i>
+                                {{ student.staff_info.position or 'Not specified' }}
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="text-muted small">Staff Email</label>
+                            <div class="fw-bold">
+                                {% if student.staff_info.email %}
+                                <i class="fas fa-envelope me-2 text-success"></i>
+                                <a href="mailto:{{ student.staff_info.email }}">{{ student.staff_info.email }}</a>
+                                {% else %}
+                                <span class="text-muted">Not provided</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="alert alert-info mb-0">
+                                <i class="fas fa-info-circle me-2"></i>
+                                This student is registered in the staff directory and has additional library privileges.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Borrowing History (Selected Period) -->
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
-                        <i class="fas fa-book-reader text-primary me-2"></i>Borrowing History
+                        <i class="fas fa-book-reader text-primary me-2"></i>Borrowing ({{ selected_semester }}, {{ selected_school_year }})
                     </h5>
-                    <span class="badge bg-primary">{{ student.total_borrowings }} Total</span>
+                    <span class="badge bg-primary">{{ transactions_period|length }} in period</span>
                 </div>
                 <div class="card-body">
-                    {% if student.total_borrowings > 0 %}
-                    <div class="alert alert-info mb-0">
-                        <i class="fas fa-info-circle me-2"></i>
-                        This student has borrowed <strong>{{ student.total_borrowings }}</strong> book(s) in total.
-                        Currently has <strong>{{ student.active_borrowings }}</strong> active borrowing(s).
+                    {% if transactions_period %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Trans #</th>
+                                    <th>Book</th>
+                                    <th>Borrowed</th>
+                                    <th>Due</th>
+                                    <th>Returned</th>
+                                    <th>Status</th>
+                                    <th>Fine</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in transactions_period %}
+                                <tr>
+                                    <td>#{{ t.trans_id }}</td>
+                                    <td>{{ t.book_id }}</td>
+                                    <td>{{ t.borrow_date.strftime('%b %d, %Y') }}</td>
+                                    <td>{{ t.due_date.strftime('%b %d, %Y') }}</td>
+                                    <td>{{ t.return_date.strftime('%b %d, %Y') if t.return_date else '—' }}</td>
+                                    <td>
+                                        {% if t.return_date %}
+                                            <span class="badge bg-success">Returned</span>
+                                        {% elif t.due_date < current_date %}
+                                            <span class="badge bg-danger">Overdue</span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">Borrowed</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>₱{{ '%.2f'|format(t.fine or 0) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
                     {% else %}
                     <div class="text-center text-muted py-4">
                         <i class="fas fa-book fa-3x mb-3 opacity-25"></i>
-                        <p class="mb-0">No borrowing history yet</p>
+                        <p class="mb-0">No borrowing records for this period</p>
                     </div>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- Attendance Summary -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
+            <!-- Sanctions Section -->
+            <div class="card shadow-sm mb-4 {% if applicable_sanctions %}border-warning{% elif sanctions_cleared_selected_period %}border-success{% endif %}">
+                <div class="card-header {% if applicable_sanctions %}bg-warning text-dark{% elif sanctions_cleared_selected_period %}bg-success text-white{% else %}bg-white{% endif %} d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">
-                        <i class="fas fa-clipboard-check text-primary me-2"></i>Library Attendance
+                        <i class="fas fa-gavel me-2 {% if not applicable_sanctions and not student.sanctions_cleared_this_semester %}text-primary{% endif %}"></i>Sanctions & Penalties
                     </h5>
+                    <div>
+                        {% if sanctions_cleared_selected_period %}
+                        <span class="badge bg-white text-success">
+                            <i class="fas fa-check-circle me-1"></i>Cleared ({{ student.sanctions_cleared_semester }})
+                        </span>
+                        {% elif applicable_sanctions %}
+                        <span class="badge bg-dark me-2">{{ applicable_sanctions|length }} Active</span>
+                        {% if current_user.can_manage_students() %}
+                        <button class="btn btn-sm btn-success" onclick="clearSanctions(this.dataset.sid)" data-sid="{{ student.student_id }}">
+                            <i class="fas fa-check-circle me-1"></i>Clear Sanctions
+                        </button>
+                        <form action="{{ url_for('students.clear_sanctions', student_id=student.student_id) }}" method="POST" class="d-inline ms-2">
+                            <input type="hidden" name="method" value="cleared">
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Direct POST fallback">
+                                <i class="fas fa-bolt me-1"></i>Direct Clear
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+                    </div>
                 </div>
                 <div class="card-body">
-                    <div class="text-center text-muted py-4">
-                        <i class="fas fa-calendar-check fa-3x mb-3 opacity-25"></i>
-                        <p class="mb-0">Attendance records will be displayed here</p>
+                    {% if sanctions_cleared_selected_period %}
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        <strong>Sanctions cleared for this semester</strong>
+                        <br><br>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <small class="text-muted d-block mb-1">Period</small>
+                                <strong>{{ student.sanctions_cleared_semester }}</strong><br>
+                                <strong>{{ student.sanctions_cleared_school_year }}</strong>
+                            </div>
+                            <div class="col-md-6">
+                                <small class="text-muted d-block mb-1">Cleared On</small>
+                                <strong>{{ student.sanctions_cleared_at.strftime('%b %d, %Y at %I:%M %p') if student.sanctions_cleared_at else 'N/A' }}</strong>
+                                {% if student.sanctions_cleared_by %}
+                                <br>
+                                    {% if student.sanctions_cleared_by < 0 %}
+                                    <small>by Admin (ID: {{ -student.sanctions_cleared_by }})</small>
+                                    {% else %}
+                                    <small>by Staff ID {{ student.sanctions_cleared_by }}</small>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <small class="text-muted">
+                            <i class="fas fa-magic me-1"></i>
+                            <strong>Auto-Reset Feature:</strong> This clearance is valid for <strong>{{ student.sanctions_cleared_semester }} {{ student.sanctions_cleared_school_year }}</strong> only. 
+                            Sanctions will automatically reset when a NEW semester begins. The student can borrow books normally this semester.
+                        </small>
                     </div>
+                    {% elif applicable_sanctions %}
+                    <div class="alert alert-warning mb-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>This student has {{ applicable_sanctions|length }} active sanction(s)</strong>
+                        <br><small>Total penalty: <strong>{{ total_penalty_quantity }} item(s)</strong> to be submitted for clearance.</small>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Rule</th>
+                                    <th>Condition</th>
+                                    <th>Penalty</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sanction in applicable_sanctions %}
+                                <tr>
+                                    <td><strong>{{ sanction.rule_name }}</strong></td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ sanction.condition_display }}</span>
+                                    </td>
+                                    <td class="text-danger fw-bold">{{ sanction.quantity }} {{ sanction.unit }}(s)</td>
+                                    <td><small class="text-muted">{{ sanction.description }}</small></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="alert alert-info mb-0 mt-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <small>Please submit the required items to the library for clearance. Contact library staff for assistance.</small>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-check-circle fa-3x mb-3 text-success opacity-25"></i>
+                        <p class="mb-0 text-success fw-bold">No sanctions applied</p>
+                        <small class="text-muted">This student has no pending penalties</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Event Participation (Selected Period) -->
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-bullhorn text-primary me-2"></i>Event Participation (Selected Period)
+                    </h5>
+                    {% set total_events = event_records|length if event_records else 0 %}
+                    {% set attended_events = (event_records | selectattr('attended') | list | length) if event_records else 0 %}
+                    <span class="small text-muted">
+                        Total: <strong>{{ total_events }}</strong>
+                        • Attended: <strong class="text-success">{{ attended_events }}</strong>
+                        • Missed: <strong class="text-danger">{{ total_events - attended_events }}</strong>
+                    </span>
+                </div>
+                <div class="card-body">
+                    {% if event_records and event_records|length > 0 %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Event</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for er in event_records %}
+                                <tr>
+                                    <td>{{ er.session.date.strftime('%b %d, %Y') if er.session and er.session.date else '-' }}</td>
+                                    <td>{{ er.session.title if er.session and er.session.title else '-' }}</td>
+                                    <td>
+                                        {% if er.attended %}
+                                            <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Attended</span>
+                                        {% else %}
+                                            <span class="badge bg-danger"><i class="fas fa-times-circle me-1"></i>Missed</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-calendar-day fa-3x mb-3 opacity-25"></i>
+                        <p class="mb-0">No events found for this period.</p>
+                        <small class="text-muted">Custom event sessions only are listed here.</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Clearance History -->
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clipboard-check text-primary me-2"></i>Clearance History (All Time)
+                    </h5>
+                    <span class="badge bg-secondary">{{ clearance_history|length }} record(s)</span>
+                </div>
+                <div class="card-body">
+                    {% if clearance_history %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>When</th>
+                                    <th>Period</th>
+                                    <th>By</th>
+                                    <th>Status</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for c in clearance_history %}
+                                <tr>
+                                    <td>{{ c.cleared_at.strftime('%b %d, %Y %I:%M %p') }}</td>
+                                    <td>{{ c.semester }} {{ c.school_year }}</td>
+                                    <td>
+                                        {% if c.cleared_by is not none %}
+                                            {% if c.cleared_by < 0 %}
+                                                Admin #{{ -c.cleared_by }}
+                                            {% else %}
+                                                Staff #{{ c.cleared_by }}
+                                            {% endif %}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+                                    <td>Cleared</td>
+                                    <td>{{ c.reason or '—' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-history fa-3x mb-3 opacity-25"></i>
+                        <p class="mb-0">No clearance history yet</p>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -239,6 +538,14 @@
 </div>
 
 <script>
+function showEditModalFromButton(btn) {
+    const id = btn.dataset.id;
+    const name = btn.dataset.name;
+    const course = btn.dataset.course;
+    const department = btn.dataset.department;
+    const contact = btn.dataset.contact;
+    showEditModal(id, name, course, department, contact);
+}
 function showEditModal(studentId, name, course, department, contact) {
     document.getElementById('edit_student_id').value = studentId;
     document.getElementById('edit_name').value = name;
@@ -301,6 +608,34 @@ document.getElementById('edit_course')?.addEventListener('change', function() {
         deptField.value = 'Business Education Department (BED)';
     }
 });
+
+// Clear Sanctions Function
+function clearSanctions(studentId) {
+    if (!confirm('Clear all sanctions for this student?\n\nThis will CLEAR sanctions for the CURRENT semester only.\nOther students are NOT affected.\n\nConfirm the student has submitted all required items.')) {
+        return;
+    }
+    
+    fetch(`/students/clear-sanctions/${studentId}`, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while clearing sanctions.');
+    });
+}
 </script>
 {% endif %}
 {% endblock %}

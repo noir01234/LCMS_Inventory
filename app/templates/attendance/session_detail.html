@@ -114,6 +114,7 @@
       </div>
     </div>
   </div>
+
 </div>
 {% endblock %}
 
@@ -156,6 +157,13 @@ function initSessionDetail() {
 
   function prependRecordRow(a) {
     const tbody = document.getElementById('recordsBody');
+    
+    // Check if this record already exists (prevent duplicates)
+    if (a.id && tbody.querySelector(`tr[data-id="${a.id}"]`)) {
+      console.log('Record already exists, skipping duplicate:', a.id);
+      return;
+    }
+    
     const empty = tbody.querySelector('td[colspan]');
     if (empty) empty.closest('tr').remove();
     const tr = document.createElement('tr');
@@ -190,6 +198,7 @@ function initSessionDetail() {
       .then(r => r.json())
       .then(data => {
         if (data.success && data.attendance) {
+          // Add row immediately (duplicate check in prependRecordRow prevents issues)
           prependRecordRow(data.attendance);
           inputEl.value = '';
           inputEl.focus();

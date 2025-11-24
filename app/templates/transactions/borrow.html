@@ -27,6 +27,24 @@
           <label for="due_days" class="form-label">Due in (days)</label>
           <input type="number" min="1" value="14" id="due_days" name="due_days" class="form-control" required />
         </div>
+        <div class="col-md-6">
+          <label for="school_year" class="form-label">School Year</label>
+          <select class="form-select" id="school_year" name="school_year">
+            <option value="">-- Auto-detect --</option>
+            {% for sy in school_year_choices %}
+            <option value="{{ sy }}" {% if sy == current_school_year %}selected{% endif %}>{{ sy }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Semester</label>
+          <select class="form-select" name="semester">
+            <option value="">-- Auto-detect --</option>
+            {% for sem in semester_choices %}
+            <option value="{{ sem }}" {% if sem == current_semester %}selected{% endif %}>{{ sem }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <div class="col-12">
           <label for="notes" class="form-label">Notes (optional)</label>
           <textarea id="notes" name="notes" class="form-control" rows="3"></textarea>

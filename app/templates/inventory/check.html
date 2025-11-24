@@ -1,0 +1,1062 @@
+{% extends "inventory/base.html" %}
+
+{% block title %}Inventory Check{% endblock %}
+{% block page_title %}Inventory Check{% endblock %}
+{% block page_subtitle %}Search and check books for inventory management{% endblock %}
+
+{% block content %}
+<!-- Search Section -->
+<div class="card mb-4" style="border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-radius: 12px; overflow: hidden;">
+    <div style="background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); padding: 16px 24px; border-bottom: 3px solid #2c8fa0;">
+        <h6 style="color: white; font-weight: 600; font-size: 14px; margin: 0; letter-spacing: 0.3px;">
+            <i class="fas fa-search me-2"></i>Search Inventory
+        </h6>
+    </div>
+    <div class="card-body" style="padding: 24px;">
+        <form method="GET" action="{{ url_for('inventory.inventory_check') }}" id="searchForm">
+            <div class="row align-items-end g-3">
+                <div class="col-md-9">
+                    <label class="form-label" style="font-weight: 600; color: #334155; font-size: 13px; margin-bottom: 8px;">
+                        <i class="fas fa-barcode me-1" style="color: #4FB0D1;"></i>Accession Number
+                    </label>
+                    <input type="text" 
+                           name="search" 
+                           id="searchInput"
+                           class="form-control" 
+                           placeholder="Enter accession number..." 
+                           value="{{ search }}"
+                           autocomplete="off"
+                           style="border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; padding: 12px 16px; transition: all 0.3s;"
+                           onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                           onblur="this.style.borderColor='#e2e8f0'; this.style.boxShadow='none'">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100" style="padding: 12px 14px; font-weight: 600; font-size: 14px; border-radius: 8px; background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); border: none; box-shadow: 0 4px 12px rgba(79,176,209,0.3); transition: all 0.3s;"
+                            onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 16px rgba(79,176,209,0.4)'"
+                            onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(79,176,209,0.3)'">
+                        <i class="fas fa-search me-2"></i>Search
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Search Results Container -->
+<div id="searchResults">
+        {% if search %}
+        <div class="alert alert-light mb-4" style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 16px; background: #f8fafc;">
+            <small style="color: #64748b; font-size: 13px;">
+                Showing results for: <strong style="color: #334155;">"{{ search }}"</strong>
+                <a href="{{ url_for('inventory.inventory_check') }}" class="ms-2" style="color: #3b82f6; text-decoration: none;" onclick="event.preventDefault(); document.getElementById('searchInput').value=''; document.getElementById('searchResults').innerHTML=''; history.pushState(null, '', '{{ url_for('inventory.inventory_check') }}');">Clear</a>
+            </small>
+        </div>
+        {% endif %}
+{% if search and book and book_status == 'available' %}
+<!-- Three Card Layout -->
+<div class="row g-4 mb-4" id="bookDetailsSection">
+    <!-- Card 1: Complete Book Info -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border: none; border-radius: 12px; overflow: hidden; transition: transform 0.3s, box-shadow 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(0,0,0,0.08)'">
+            <!-- Card Header -->
+            <div style="background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); padding: 20px; position: relative;">
+                <div style="position: absolute; top: 0; right: 0; width: 100px; height: 100px; background: rgba(255,255,255,0.05); border-radius: 0 0 0 100%;"></div>
+                
+                <!-- Book Icon and Info Section -->
+                <div style="display: flex; gap: 16px; position: relative; z-index: 1;">
+                    <div style="flex-shrink: 0;">
+                        <div style="width: 90px; height: 120px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,0.3); box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            <i class="fas fa-book" style="font-size: 48px; color: rgba(255,255,255,0.9);"></i>
+                        </div>
+                    </div>
+                    
+                    <div style="flex-grow: 1;">
+                        <div style="margin-bottom: 12px;">
+                            <h5 style="color: white; font-weight: 700; font-size: 17px; margin: 0 0 8px 0; line-height: 1.4; text-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                {{ book.title }}
+                            </h5>
+                            <p style="color: rgba(255,255,255,0.95); margin: 0; font-size: 13px; display: flex; align-items: center;">
+                                <i class="fas fa-user-edit me-2" style="opacity: 0.8;"></i>{{ book.author }}
+                            </p>
+                        </div>
+                        {% if book_status == 'available' %}
+                        <span style="background: rgba(255,255,255,0.25); backdrop-filter: blur(10px); color: white; font-size: 11px; padding: 6px 12px; border-radius: 20px; font-weight: 600; display: inline-flex; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                            <i class="fas fa-check-circle me-2"></i>Available
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-body" style="padding: 24px; background: linear-gradient(to bottom, #fafbfc 0%, #ffffff 100%);">
+                <div id="bookInfoContainer">
+                    
+                    <!-- Identification Section -->
+                    <div style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
+                        <h6 style="color: #4FB0D1; font-size: 12px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #e8f7fb; text-transform: uppercase; letter-spacing: 0.5px;">
+                            <i class="fas fa-id-card me-2"></i>Identification
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <div style="padding: 12px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 8px; border-left: 3px solid #4FB0D1;">
+                                    <div style="font-size: 10px; color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Accession</div>
+                                    <div style="font-size: 14px; color: #1e293b; font-weight: 700; font-family: monospace;">{{ book.book_id }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div style="padding: 12px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 8px; border-left: 3px solid #4FB0D1;">
+                                    <div style="font-size: 10px; color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Call Number</div>
+                                    <div style="font-size: 14px; color: #1e293b; font-weight: 700;">{{ book.call_number or 'N/A' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div style="padding: 12px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 8px; border-left: 3px solid #4FB0D1;">
+                                    <div style="font-size: 10px; color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Category</div>
+                                    <div style="font-size: 14px; color: #1e293b; font-weight: 700;">{{ book.category.name if book.category else 'N/A' }}</div>
+                                </div>
+                            </div>
+                            {% if book.isbn %}
+                            <div class="col-6">
+                                <div style="padding: 12px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 8px; border-left: 3px solid #4FB0D1;">
+                                    <div style="font-size: 10px; color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">ISBN</div>
+                                    <div style="font-size: 14px; color: #1e293b; font-weight: 700;">{{ book.isbn }}</div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Publication Details -->
+                    <div style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
+                        <h6 style="color: #4FB0D1; font-size: 12px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #e8f7fb; text-transform: uppercase; letter-spacing: 0.5px;">
+                            <i class="fas fa-book-open me-2"></i>Publication Details
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div style="padding: 10px 0;">
+                                    <div style="font-size: 10px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Edition</div>
+                                    <div style="font-size: 13px; color: #1e293b; font-weight: 600;">{{ book.edition or 'N/A' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div style="padding: 10px 0;">
+                                    <div style="font-size: 10px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Volume</div>
+                                    <div style="font-size: 13px; color: #1e293b; font-weight: 600;">{{ book.volume or 'N/A' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div style="padding: 10px 0;">
+                                    <div style="font-size: 10px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Pages</div>
+                                    <div style="font-size: 13px; color: #1e293b; font-weight: 600;">{{ book.pages if book.pages else 'N/A' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div style="padding: 10px 0;">
+                                    <div style="font-size: 10px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Published</div>
+                                    <div style="font-size: 13px; color: #1e293b; font-weight: 600;">{{ book.published_year or 'N/A' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div style="padding: 10px 0;">
+                                    <div style="font-size: 10px; color: #94a3b8; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Copyright</div>
+                                    <div style="font-size: 13px; color: #1e293b; font-weight: 600;">{{ book.copyright_year or 'N/A' }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Additional Information -->
+                    <div style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
+                        <h6 style="color: #4FB0D1; font-size: 12px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #e8f7fb; text-transform: uppercase; letter-spacing: 0.5px;">
+                            <i class="fas fa-info-circle me-2"></i>Additional Info
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <div style="padding: 14px; background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-radius: 10px; border: 1px solid #86efac;">
+                                    <div style="font-size: 10px; color: #065f46; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Price</div>
+                                    <div style="font-size: 16px; color: #065f46; font-weight: 700;">₱{{ '{:,.2f}'.format(book.price) if book.price else 'N/A' }}</div>
+                                </div>
+                            </div>
+                            {% if book.date_received %}
+                            <div class="col-6">
+                                <div style="padding: 14px; background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); border-radius: 10px; border: 1px solid #93c5fd;">
+                                    <div style="font-size: 10px; color: #1e40af; font-weight: 600; margin-bottom: 4px; text-transform: uppercase;">Received</div>
+                                    <div style="font-size: 12px; color: #1e40af; font-weight: 700;">{{ book.date_received.strftime('%b %d, %Y') }}</div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Card 2: Status & Record Form -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border: none; border-radius: 12px; overflow: hidden; transition: transform 0.3s, box-shadow 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(0,0,0,0.08)'">
+            <div class="card-body" style="padding: 24px; background: linear-gradient(to bottom, #fafbfc 0%, #ffffff 100%);">
+                <!-- Current Status Badge -->
+                {% if book_status == 'available' %}
+                <div style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); padding: 16px 20px; border-radius: 10px; margin-bottom: 20px; border: 2px solid #86efac; box-shadow: 0 4px 12px rgba(16,185,129,0.2);">
+                    <div style="color: #065f46; font-size: 14px; font-weight: 700; display: flex; align-items: center;">
+                        <div style="width: 40px; height: 40px; background: rgba(5,150,105,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                            <i class="fas fa-check-circle" style="font-size: 20px;"></i>
+                        </div>
+                        <div>
+                            <div style="font-size: 11px; opacity: 0.8; font-weight: 600; margin-bottom: 2px;">Current Status</div>
+                            <div>Book Available</div>
+                        </div>
+                    </div>
+                </div>
+                {% elif book_status == 'borrowed' %}
+                <div style="background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); padding: 16px 20px; border-radius: 10px; margin-bottom: 20px; border: 2px solid #fca5a5; box-shadow: 0 4px 12px rgba(239,68,68,0.2);">
+                    <div style="color: #991b1b; font-size: 14px; font-weight: 700; display: flex; align-items: center;">
+                        <div style="width: 40px; height: 40px; background: rgba(153,27,27,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                            <i class="fas fa-times-circle" style="font-size: 20px;"></i>
+                        </div>
+                        <div>
+                            <div style="font-size: 11px; opacity: 0.8; font-weight: 600; margin-bottom: 2px;">Current Status</div>
+                            <div>All Borrowed</div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Add Check Form -->
+                <div style="background: white; border-radius: 12px; padding: 24px; border: 2px solid #e8f7fb; box-shadow: 0 4px 12px rgba(79,176,209,0.1);">
+                    <div style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 2px solid #e8f7fb;">
+                        <h6 style="font-weight: 700; font-size: 15px; color: #4FB0D1; margin: 0; display: flex; align-items: center;">
+                            <i class="fas fa-clipboard-check me-2"></i>Record Inventory Check
+                        </h6>
+                    </div>
+                    
+                    <form method="POST" action="{{ url_for('inventory.add_check', book_id=book.book_id) }}" id="checkForm">
+                        <div class="mb-3">
+                            <label for="semester" class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Semester</label>
+                            <input type="text" class="form-control" id="semester_display" value="{{ current_semester }}" readonly disabled style="border: 2px solid #e8f7fb; border-radius: 8px; padding: 10px 14px; font-size: 13px; background: #f8fafc; cursor: not-allowed; font-weight: 600; color: #64748b;">
+                            <input type="hidden" name="semester" value="{{ current_semester }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="school_year" class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">School Year</label>
+                            <input type="text" class="form-control" id="school_year_display" value="{{ current_school_year }}" readonly disabled style="border: 2px solid #e8f7fb; border-radius: 8px; padding: 10px 14px; font-size: 13px; background: #f8fafc; cursor: not-allowed; font-weight: 600; color: #64748b;">
+                            <input type="hidden" name="school_year" value="{{ current_school_year }}">
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="condition" class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Condition</label>
+                            <select class="form-control" name="condition" id="condition" required 
+                                style="border: 2px solid #e8f7fb; border-radius: 8px; padding: 10px 14px; font-size: 13px; transition: all 0.3s;"
+                                onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                                onblur="this.style.borderColor='#e8f7fb'; this.style.boxShadow='none'">
+                                <option value="">Select condition</option>
+                                <option value="Good">Good</option>
+                                <option value="Fair">Fair</option>
+                                <option value="Poor">Poor</option>
+                                <option value="Lost">Lost</option>
+                                <option value="Damaged">Damaged</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn w-100" 
+                            style="background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; box-shadow: 0 6px 20px rgba(79,176,209,0.4); transition: all 0.3s; text-transform: uppercase; letter-spacing: 0.5px;"
+                            onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 24px rgba(79,176,209,0.5)'"
+                            onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 6px 20px rgba(79,176,209,0.4)'">
+                            <i class="fas fa-check-circle me-2"></i>Record Check
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Card 3: Check History -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border: none; border-radius: 12px; overflow: hidden; transition: transform 0.3s, box-shadow 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(0,0,0,0.08)'">
+            <div style="background: linear-gradient(135deg, #f8fafc 0%, #e8f7fb 100%); padding: 20px; border-bottom: 3px solid #4FB0D1;">
+                <h6 style="font-weight: 700; font-size: 15px; color: #4FB0D1; margin: 0; display: flex; align-items: center;">
+                    <i class="fas fa-history me-2"></i>Check History
+                </h6>
+            </div>
+            <div class="card-body" style="padding: 20px; background: linear-gradient(to bottom, #fafbfc 0%, #ffffff 100%);">
+                <!-- Check History -->
+                <div>
+                    {% if checks %}
+                    <div style="max-height: 445px; overflow-y: auto; padding-right: 8px;">
+                        {% for check in checks %}
+                        <div class="mb-3" style="background: white; border: 2px solid #e8f7fb; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); transition: all 0.3s;"
+                             onmouseover="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 4px 12px rgba(79,176,209,0.15)'; this.style.transform='translateX(4px)'"
+                             onmouseout="this.style.borderColor='#e8f7fb'; this.style.boxShadow='0 2px 8px rgba(0,0,0,0.04)'; this.style.transform='translateX(0)'">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span style="background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); color: white; font-size: 11px; padding: 4px 10px; border-radius: 6px; font-weight: 600; box-shadow: 0 2px 6px rgba(79,176,209,0.3);">
+                                        <i class="fas fa-calendar me-1"></i>{{ check.semester }}
+                                    </span>
+                                    <span style="background: #e0f2fe; color: #075985; font-size: 11px; padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+                                        {{ check.school_year }}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                {% if check.condition == 'Available' %}
+                                <span style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); color: #065f46; font-size: 12px; padding: 6px 12px; border-radius: 8px; font-weight: 700; display: inline-block; box-shadow: 0 2px 6px rgba(16,185,129,0.2);">
+                                    <i class="fas fa-check-circle me-1"></i>{{ check.condition }}
+                                </span>
+                                {% elif check.condition == 'Borrowed' %}
+                                <span style="background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); color: #991b1b; font-size: 12px; padding: 6px 12px; border-radius: 8px; font-weight: 700; display: inline-block; box-shadow: 0 2px 6px rgba(239,68,68,0.2);">
+                                    <i class="fas fa-book-reader me-1"></i>{{ check.condition }}
+                                </span>
+                                {% elif check.condition == 'Missing' %}
+                                <span style="background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%); color: #92400e; font-size: 12px; padding: 6px 12px; border-radius: 8px; font-weight: 700; display: inline-block; box-shadow: 0 2px 6px rgba(245,158,11,0.2);">
+                                    <i class="fas fa-exclamation-triangle me-1"></i>{{ check.condition }}
+                                </span>
+                                {% endif %}
+                            </div>  <span style="background: #e0f2fe; color: #075985; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 500;">
+                                        {{ check.school_year }}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-2">
+                                {% if check.condition == 'Available' %}
+                                <span style="background: #dcfce7; color: #166534; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500; display: inline-block;">
+                                    <i class="fas fa-check-circle me-1"></i>{{ check.condition }}
+                                </span>
+                                {% elif check.condition == 'Borrowed' %}
+                                <span style="background: #fee2e2; color: #991b1b; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500; display: inline-block;">
+                                    <i class="fas fa-book-reader me-1"></i>{{ check.condition }}
+                                </span>
+                                {% elif check.condition == 'Missing' %}
+                                <span style="background: #fef3c7; color: #92400e; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500; display: inline-block;">
+                                    <i class="fas fa-exclamation-triangle me-1"></i>{{ check.condition }}
+                                </span>
+                                {% endif %}
+                            </div>
+                            
+                            <p class="mb-2" style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;">
+                                {{ check.remarks }}
+                            </p>
+                            
+                            <div class="d-flex justify-content-between align-items-center" style="padding-top: 10px; margin-top: 10px; border-top: 1px solid #f1f5f9;">
+                                <small style="font-size: 11px; color: #64748b; font-weight: 600;">
+                                    <i class="fas fa-user me-1"></i>{{ check.checker.username if check.checker else 'Unknown' }}
+                                </small>
+                                <small style="font-size: 11px; color: #94a3b8;">
+                                    {{ check.check_date.strftime('%b %d, %Y') }}
+                                </small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center" style="padding: 40px 20px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 10px; border: 2px dashed #cbd5e1;">
+                        <i class="fas fa-clipboard-list" style="font-size: 42px; color: #cbd5e1; margin-bottom: 12px;"></i>
+                        <p style="color: #94a3b8; margin: 0; font-size: 13px; font-weight: 600;">No check history yet</p>
+                        <p style="color: #cbd5e1; margin: 4px 0 0 0; font-size: 11px;">Record your first inventory check</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif search and book_status == 'borrowed' %}
+<!-- Borrowed Book - Three Card Layout -->
+<div class="row g-4 mb-4">
+    <!-- Card 1: Book Info with Borrowed Transactions -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border: none; border-radius: 12px; overflow: hidden; transition: transform 0.3s, box-shadow 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(0,0,0,0.12)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(0,0,0,0.08)'">
+            <!-- Card Header -->
+            <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 20px; position: relative;">
+                <div style="position: absolute; top: 0; right: 0; width: 100px; height: 100px; background: rgba(255,255,255,0.05); border-radius: 0 0 0 100%;"></div>
+                
+                <!-- Book Icon and Info Section -->
+                <div style="display: flex; gap: 16px; position: relative; z-index: 1;">
+                    <div style="flex-shrink: 0;">
+                        <div style="width: 90px; height: 120px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 3px solid rgba(255,255,255,0.3); box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            <i class="fas fa-book" style="font-size: 48px; color: rgba(255,255,255,0.9);"></i>
+                        </div>
+                    </div>
+                    
+                    <div style="flex-grow: 1;">
+                        <div style="margin-bottom: 12px;">
+                            <h5 style="color: white; font-weight: 700; font-size: 17px; margin: 0 0 8px 0; line-height: 1.4; text-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                {{ book.title }}
+                            </h5>
+                            <p style="color: rgba(255,255,255,0.95); margin: 0; font-size: 13px; display: flex; align-items: center;">
+                                <i class="fas fa-user-edit me-2" style="opacity: 0.8;"></i>{{ book.author }}
+                            </p>
+                        </div>
+                        <span style="background: rgba(255,255,255,0.25); backdrop-filter: blur(10px); color: white; font-size: 11px; padding: 6px 12px; border-radius: 20px; font-weight: 600; display: inline-flex; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                            <i class="fas fa-times-circle me-2"></i>All Borrowed
+                        </span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-body" style="padding: 24px; background: linear-gradient(to bottom, #fafbfc 0%, #ffffff 100%);">
+                <!-- Borrowed By Section -->
+                <div style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px;">
+                    <h6 style="color: #111827; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #f3f4f6;">
+                        <i class="fas fa-user-clock me-2" style="color: #dc2626;"></i>Currently Borrowed By
+                    </h6>
+                    {% if borrowed_transactions %}
+                    <div style="max-height: 450px; overflow-y: auto;">
+                        {% for trans in borrowed_transactions %}
+                        <div class="mb-3 p-3" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div style="font-weight: 700; color: #991b1b; font-size: 14px;">{{ trans.student.name if trans.student else 'Unknown Student' }}</div>
+                                    <div style="font-size: 11px; color: #991b1b; opacity: 0.7;">{{ trans.student_id }}</div>
+                                </div>
+                                <span class="badge" style="background: #dc2626; font-size: 11px;">Borrowed</span>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <div style="font-size: 10px; color: #991b1b; font-weight: 600; margin-bottom: 2px;">BORROWED</div>
+                                    <div style="font-size: 12px; color: #7f1d1d;">{{ trans.borrow_date.strftime('%b %d, %Y') }}</div>
+                                </div>
+                                <div class="col-6">
+                                    <div style="font-size: 10px; color: #991b1b; font-weight: 600; margin-bottom: 2px;">DUE DATE</div>
+                                    <div style="font-size: 12px; color: #7f1d1d;">{{ trans.due_date.strftime('%b %d, %Y') }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: #7f1d1d; font-size: 13px; margin: 0;">No transaction records found.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Card 2: Status & Record Form -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border: none;">
+            <div class="card-body" style="padding: 24px;">
+                <!-- Status Badge -->
+                <div style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); padding: 16px 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);">
+                    <div class="d-flex align-items-center">
+                        <div style="width: 48px; height: 48px; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-right: 14px;">
+                            <i class="fas fa-times-circle" style="color: white; font-size: 24px;"></i>
+                        </div>
+                        <div>
+                            <div style="color: white; font-size: 13px; font-weight: 600; opacity: 0.9; margin-bottom: 2px;">Status</div>
+                            <div style="color: white; font-size: 18px; font-weight: 700;">All Borrowed</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Add Check Form -->
+                <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-radius: 12px; padding: 20px; border: 1px solid #fecaca;">
+                    <div class="d-flex align-items-center mb-3" style="padding-bottom: 12px; border-bottom: 2px solid #fecaca;">
+                        <div style="width: 36px; height: 36px; background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                            <i class="fas fa-plus-circle" style="color: white; font-size: 16px;"></i>
+                        </div>
+                        <h6 style="font-weight: 700; font-size: 15px; color: #7f1d1d; margin: 0;">Record Inventory Check</h6>
+                    </div>
+                    
+                    <form method="POST" action="{{ url_for('inventory.add_check', book_id=book.book_id) }}" id="checkFormBorrowed">
+                        <div class="mb-3">
+                            <label for="semester_borrowed" class="form-label" style="font-weight: 600; color: #991b1b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Semester</label>
+                            <input type="text" class="form-control" id="semester_borrowed_display" value="{{ current_semester }}" readonly disabled style="border: 2px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 14px; background-color: #fef2f2; cursor: not-allowed;">
+                            <input type="hidden" name="semester" value="{{ current_semester }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="school_year_borrowed" class="form-label" style="font-weight: 600; color: #991b1b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">School Year</label>
+                            <input type="text" class="form-control" id="school_year_borrowed_display" value="{{ current_school_year }}" readonly disabled style="border: 2px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 14px; background-color: #fef2f2; cursor: not-allowed;">
+                            <input type="hidden" name="school_year" value="{{ current_school_year }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="condition_borrowed" class="form-label" style="font-weight: 600; color: #991b1b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Condition</label>
+                            <select class="form-select" id="condition_borrowed" name="condition" required style="border: 2px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 14px;">
+                                <option value="Available">Available</option>
+                                <option value="Borrowed" selected>Borrowed</option>
+                                <option value="Missing">Missing</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn w-100" style="padding: 12px; font-weight: 600; font-size: 14px; border-radius: 8px; background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border: none; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3); color: white;">
+                            <i class="fas fa-save me-2"></i>Record Check
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Card 3: Check History -->
+    <div class="col-md-4">
+        <div class="card" style="height: 100%; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border: none;">
+            <div class="card-body" style="padding: 24px;">
+                <div class="d-flex align-items-center mb-3" style="padding-bottom: 12px; border-bottom: 2px solid #e2e8f0;">
+                    <div style="width: 36px; height: 36px; background: #f1f5f9; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                        <i class="fas fa-history" style="color: #64748b; font-size: 16px;"></i>
+                    </div>
+                    <h6 style="font-weight: 700; font-size: 15px; color: #1e293b; margin: 0;">Check History</h6>
+                </div>
+                
+                {% if checks %}
+                <div id="checkHistoryContainer" style="max-height: 450px; overflow-y: auto;">
+                    {% for check in checks %}
+                    <div class="mb-3" style="background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="badge" style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); font-size: 10px; padding: 4px 8px; border-radius: 6px;">
+                                    <i class="fas fa-calendar-alt me-1"></i>{{ check.semester }}
+                                </span>
+                                <span class="badge" style="background: #f3f4f6; color: #374151; font-size: 10px; padding: 4px 8px; border-radius: 6px;">
+                                    <i class="fas fa-graduation-cap me-1"></i>{{ check.school_year }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-2">
+                            {% if check.condition == 'Available' %}
+                            <span class="badge" style="background: #10b981; font-size: 11px; padding: 5px 10px; border-radius: 6px;">
+                                <i class="fas fa-check-circle me-1"></i>{{ check.condition }}
+                            </span>
+                            {% elif check.condition == 'Borrowed' %}
+                            <span class="badge" style="background: #dc2626; font-size: 11px; padding: 5px 10px; border-radius: 6px;">
+                                <i class="fas fa-book-reader me-1"></i>{{ check.condition }}
+                            </span>
+                            {% else %}
+                            <span class="badge" style="background: #f59e0b; font-size: 11px; padding: 5px 10px; border-radius: 6px;">
+                                <i class="fas fa-exclamation-circle me-1"></i>{{ check.condition }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if check.remarks %}
+                        <p class="mb-2" style="font-size: 12px; color: #475569; margin: 0; line-height: 1.4;">
+                            {{ check.remarks }}
+                        </p>
+                        {% endif %}
+                        
+                        <div class="d-flex justify-content-between align-items-center" style="padding-top: 8px; border-top: 1px solid #f3f4f6;">
+                            <small style="font-size: 10px; color: #64748b; font-weight: 600;">
+                                <i class="fas fa-user me-1" style="color: #94a3b8;"></i>{{ check.checker.username if check.checker else 'Unknown' }}
+                            </small>
+                            <small style="font-size: 10px; color: #94a3b8;">
+                                <i class="fas fa-clock me-1"></i>{{ check.check_date.strftime('%b %d, %Y') }}
+                            </small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div id="checkHistoryContainer" class="text-center" style="padding: 40px 20px; background: #f8fafc; border-radius: 10px; border: 2px dashed #cbd5e1;">
+                    <i class="fas fa-clipboard-list" style="font-size: 36px; color: #cbd5e1; margin-bottom: 12px;"></i>
+                    <p style="color: #94a3b8; margin: 0; font-size: 12px; font-weight: 600;">No check history yet</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif search and book_status == 'missing' %}
+<!-- Missing Book Alert -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="alert alert-warning" style="padding: 24px; border-left: 4px solid #f59e0b;">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-exclamation-triangle me-3" style="font-size: 32px; color: #f59e0b;"></i>
+                <div>
+                    <h5 class="mb-1" style="font-weight: 700; color: #92400e;">Book Not Found</h5>
+                    <p class="mb-0" style="color: #78350f;">
+                        <strong>MISSING:</strong> The accession number "<strong>{{ search }}</strong>" does not exist in the system or has been removed from circulation.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif search %}
+<!-- No Results (search was performed but no books found) -->
+<div class="card">
+    <div class="card-body text-center" style="padding: 60px 24px;">
+        <i class="fas fa-search" style="font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"></i>
+        <h5 style="color: #64748b; font-weight: 600; margin-bottom: 8px;">No Books Found</h5>
+        <p style="color: #94a3b8; margin: 0;">
+            No exact match found for "{{ search }}".<br>
+            <small>Please verify the accession number and try again.</small>
+        </p>
+    </div>
+</div>
+
+{% else %}
+<!-- Empty State (no search performed yet) -->
+<div class="card">
+    <div class="card-body text-center" style="padding: 60px 24px;">
+        <i class="fas fa-clipboard-list" style="font-size: 48px; color: #cbd5e1; margin-bottom: 16px;"></i>
+        <h5 style="color: #64748b; font-weight: 600; margin-bottom: 8px;">Start Inventory Check</h5>
+        <p style="color: #94a3b8; margin: 0;">
+            Enter a search term above to find books for inventory checking.<br>
+            <small>Only available books (not fully borrowed) will be shown.</small>
+        </p>
+    </div>
+</div>
+{% endif %}
+</div><!-- End of searchResults -->
+
+<style>
+    .list-group-item:hover {
+        background: #f8fcfd;
+        border-color: #4FB0D1 !important;
+        transform: translateX(4px);
+    }
+    
+    .book-item.active {
+        background: #e8f7fb !important;
+        border-color: #4FB0D1 !important;
+    }
+    
+    .info-item {
+        margin-bottom: 16px;
+    }
+    
+    .info-item label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 6px;
+        display: block;
+    }
+    
+    .info-item .info-value {
+        font-size: 14px;
+        color: #1e293b;
+        font-weight: 500;
+    }
+    
+<style>
+    .info-item {
+        margin-bottom: 16px;
+    }
+    
+    .info-item label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 6px;
+        display: block;
+    }
+    
+    .info-item .info-value {
+        font-size: 14px;
+        color: #1e293b;
+        font-weight: 500;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('[Inventory Check] Page loaded, setting up SocketIO listener and AJAX forms...');
+    console.log('[Inventory Check] Socket connected:', socket.connected);
+    
+    // Verify socket connection
+    socket.on('connect', function() {
+        console.log('[Inventory Check] Socket.IO connected successfully');
+    });
+    
+    socket.on('disconnect', function() {
+        console.log('[Inventory Check] Socket.IO disconnected');
+    });
+    
+    // Handle search form via AJAX
+    const searchForm = document.getElementById('searchForm');
+    const searchInput = document.getElementById('searchInput');
+    const resultsContainer = document.getElementById('searchResults');
+    
+    console.log('[Inventory Check] Search form element:', searchForm);
+    
+    if (searchForm && searchInput) {
+        console.log('[Inventory Check] Attaching search form handler');
+        searchForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('[Inventory Check] Search form submitted - prevented default');
+            
+            const searchValue = searchInput.value.trim();
+            if (!searchValue) {
+                showToast('error', 'Please enter an accession number');
+                return;
+            }
+            
+            // Show loading state
+            const submitBtn = searchForm.querySelector('button[type="submit"]');
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Searching...';
+            
+            // Clear previous results
+            if (resultsContainer) {
+                resultsContainer.innerHTML = '<div class="text-center py-5"><i class="fas fa-spinner fa-spin fa-3x text-muted"></i></div>';
+            }
+            
+            // Fetch search results
+            fetch(`{{ url_for('inventory.inventory_check') }}?search=${encodeURIComponent(searchValue)}`)
+                .then(response => response.text())
+                .then(html => {
+                    // Parse the HTML response
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    
+                    // Extract the results section
+                    const newResults = doc.getElementById('searchResults');
+                    if (newResults && resultsContainer) {
+                        resultsContainer.innerHTML = newResults.innerHTML;
+                        
+                        // Update URL without reload
+                        history.pushState(null, '', `?search=${encodeURIComponent(searchValue)}`);
+                        
+                        // Re-attach form handlers for the newly loaded check forms
+                        attachCheckFormHandlers();
+                    }
+                })
+                .catch(error => {
+                    console.error('[Inventory Check] Search error:', error);
+                    showToast('error', 'An error occurred while searching');
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnText;
+                });
+            
+            return false; // Extra safety to prevent form submission
+        });
+    }
+    
+    // Function to attach check form handlers
+    function attachCheckFormHandlers() {
+        const forms = ['checkForm', 'checkFormBorrowed'];
+        forms.forEach(formId => {
+            const form = document.getElementById(formId);
+            if (form && !form.hasAttribute('data-ajax-attached')) {
+                form.setAttribute('data-ajax-attached', 'true');
+                form.addEventListener('submit', handleCheckFormSubmit);
+            }
+        });
+    }
+    
+    // Handle check form submission
+    function handleCheckFormSubmit(e) {
+        e.preventDefault();
+        const form = e.target;
+    // Handle check form submission
+    function handleCheckFormSubmit(e) {
+        e.preventDefault();
+        const form = e.target;
+        console.log('[Inventory Check] Form submitted:', form.id);
+        
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalBtnText = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+        
+        // Get form data
+        const formData = new FormData(form);
+        
+        // Submit via AJAX
+        fetch(form.action, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('[Inventory Check] Server response:', data);
+            if (data.success) {
+                // Show success message
+                showToast('success', data.message);
+                
+                // Reset form
+                form.reset();
+                
+                // Restore semester/school year display values
+                const semesterDisplay = form.querySelector('[id*="semester"][id*="display"]');
+                const schoolYearDisplay = form.querySelector('[id*="school_year"][id*="display"]');
+                if (semesterDisplay) semesterDisplay.value = form.querySelector('input[name="semester"]').value;
+                if (schoolYearDisplay) schoolYearDisplay.value = form.querySelector('input[name="school_year"]').value;
+                
+                // SocketIO will handle adding to history in real-time
+            } else {
+                // Show error message
+                showToast('error', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('[Inventory Check] Error:', error);
+            showToast('error', 'An error occurred while recording the check');
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+        });
+    }
+    
+    // Initial attachment of check form handlers
+    attachCheckFormHandlers();
+    
+    // Listen for real-time check additions
+    socket.on('inventory_check_added', function(data) {
+        console.log('[Inventory Check] New check added:', data);
+        
+        // Only add to history if it's for the currently displayed book
+        const currentBookId = '{{ book.book_id if book else "" }}';
+        if (currentBookId !== data.book_id) {
+            console.log('[Inventory Check] Check is for different book, ignoring');
+            return;
+        }
+        
+        // Find the check history container by ID
+        let historyContainer = document.getElementById('checkHistoryContainer');
+        
+        if (!historyContainer) {
+            console.error('[Inventory Check] History container not found');
+            return;
+        }
+        
+        // If container has the "No check history yet" message, clear it and convert to scrollable
+        if (historyContainer.classList.contains('text-center')) {
+            historyContainer.innerHTML = '';
+            historyContainer.className = '';
+            historyContainer.style.cssText = 'max-height: 450px; overflow-y: auto;';
+        }
+        
+        // Create new check element
+        const checkElement = document.createElement('div');
+        checkElement.className = 'mb-3';
+        checkElement.style.cssText = 'background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); animation: slideIn 0.3s ease;';
+        
+        let conditionBadge = '';
+        if (data.condition === 'Available') {
+            conditionBadge = `<span class="badge" style="background: #10b981; font-size: 11px; padding: 5px 10px; border-radius: 6px;"><i class="fas fa-check-circle me-1"></i>${data.condition}</span>`;
+        } else if (data.condition === 'Borrowed') {
+            conditionBadge = `<span class="badge" style="background: #dc2626; font-size: 11px; padding: 5px 10px; border-radius: 6px;"><i class="fas fa-book-reader me-1"></i>${data.condition}</span>`;
+        } else {
+            conditionBadge = `<span class="badge" style="background: #f59e0b; font-size: 11px; padding: 5px 10px; border-radius: 6px;"><i class="fas fa-exclamation-circle me-1"></i>${data.condition}</span>`;
+        }
+        
+        checkElement.innerHTML = `
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge" style="background: linear-gradient(135deg, #4FB0D1 0%, #3d94b3 100%); font-size: 10px; padding: 4px 8px; border-radius: 6px;">
+                        <i class="fas fa-calendar-alt me-1"></i>${data.semester}
+                    </span>
+                    <span class="badge" style="background: #f3f4f6; color: #374151; font-size: 10px; padding: 4px 8px; border-radius: 6px;">
+                        <i class="fas fa-graduation-cap me-1"></i>${data.school_year}
+                    </span>
+                </div>
+            </div>
+            <div class="mb-2">${conditionBadge}</div>
+            ${data.remarks ? `<p class="mb-2" style="font-size: 12px; color: #475569; margin: 0; line-height: 1.4;">${data.remarks}</p>` : ''}
+            <div class="d-flex justify-content-between align-items-center" style="padding-top: 8px; border-top: 1px solid #f3f4f6;">
+                <small style="font-size: 10px; color: #64748b; font-weight: 600;">
+                    <i class="fas fa-user me-1" style="color: #94a3b8;"></i>${data.checker_name}
+                </small>
+                <small style="font-size: 10px; color: #94a3b8;">
+                    <i class="fas fa-clock me-1"></i>${data.check_date}
+                </small>
+            </div>
+        `;
+        
+        // Insert at the beginning
+        historyContainer.insertBefore(checkElement, historyContainer.firstChild);
+        
+        console.log('[Inventory Check] New check added to history');
+    });
+    
+    // Listen for real-time settings updates
+    socket.on('inventory_settings_updated', function(data) {
+        console.log('[Inventory Check] Received settings update:', data);
+        
+        // Update visible disabled fields
+        const semesterDisplay = document.getElementById('semester_display');
+        const schoolYearDisplay = document.getElementById('school_year_display');
+        const semesterBorrowedDisplay = document.getElementById('semester_borrowed_display');
+        const schoolYearBorrowedDisplay = document.getElementById('school_year_borrowed_display');
+        
+        // Update hidden fields
+        const hiddenSemesterFields = document.querySelectorAll('input[name="semester"][type="hidden"]');
+        const hiddenSchoolYearFields = document.querySelectorAll('input[name="school_year"][type="hidden"]');
+        
+        // Update all fields
+        if (semesterDisplay) semesterDisplay.value = data.semester;
+        if (semesterBorrowedDisplay) semesterBorrowedDisplay.value = data.semester;
+        hiddenSemesterFields.forEach(field => field.value = data.semester);
+        
+        if (schoolYearDisplay) schoolYearDisplay.value = data.school_year;
+        if (schoolYearBorrowedDisplay) schoolYearBorrowedDisplay.value = data.school_year;
+        hiddenSchoolYearFields.forEach(field => field.value = data.school_year);
+        
+        showToast('info', `Settings updated: ${data.semester} | ${data.school_year}`);
+    });
+    
+    // Toast notification function - Modern success popup
+    function showToast(type, message) {
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 9999;
+            min-width: 400px;
+            max-width: 500px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            animation: popIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        `;
+        
+        let icon = 'fa-check-circle';
+        let bgColor = '#10b981';
+        let iconBg = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+        let title = 'Success!';
+        
+        if (type === 'error') {
+            icon = 'fa-exclamation-circle';
+            bgColor = '#ef4444';
+            iconBg = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+            title = 'Error';
+        } else if (type === 'info') {
+            icon = 'fa-info-circle';
+            bgColor = '#3b82f6';
+            iconBg = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)';
+            title = 'Info';
+        }
+        
+        toast.innerHTML = `
+            <div style="display: flex; padding: 32px 24px 24px; gap: 20px; align-items: start;">
+                <div style="width: 56px; height: 56px; background: ${iconBg}; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 6px 16px rgba(0,0,0,0.15);">
+                    <i class="fas ${icon}" style="color: white; font-size: 28px;"></i>
+                </div>
+                <div style="flex: 1; padding-top: 4px;">
+                    <h5 style="margin: 0 0 8px 0; font-weight: 700; font-size: 20px; color: #1e293b;">${title}</h5>
+                    <p style="margin: 0; font-size: 15px; color: #64748b; line-height: 1.6;">${message}</p>
+                </div>
+                <button onclick="this.parentElement.parentElement.remove()" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: all 0.2s;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'">
+                    <i class="fas fa-times" style="font-size: 16px;"></i>
+                </button>
+            </div>
+            <div style="height: 5px; background: ${bgColor}; width: 100%; animation: shrink 5s linear;"></div>
+        `;
+        
+        // Add backdrop
+        const backdrop = document.createElement('div');
+        backdrop.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 9998;
+            animation: fadeIn 0.3s ease;
+        `;
+        backdrop.onclick = () => {
+            toast.remove();
+            backdrop.remove();
+        };
+        
+        document.body.appendChild(backdrop);
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.animation = 'popOut 0.3s ease';
+            backdrop.style.animation = 'fadeOut 0.3s ease';
+            setTimeout(() => {
+                toast.remove();
+                backdrop.remove();
+            }, 300);
+        }, 5000);
+    }
+    
+    console.log('[Inventory Check] Setup complete');
+});
+
+// Add CSS animations
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    @keyframes popIn {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.8);
+        }
+        100% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+    }
+    
+    @keyframes popOut {
+        0% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.8);
+        }
+    }
+    
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+    
+    @keyframes fadeOut {
+        from {
+            opacity: 1;
+        }
+        to {
+            opacity: 0;
+        }
+    }
+    
+    @keyframes shrink {
+        from {
+            width: 100%;
+        }
+        to {
+            width: 0%;
+        }
+    }
+`;
+document.head.appendChild(style);
+</script>
+
+{% endblock %}

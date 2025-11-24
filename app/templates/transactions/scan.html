@@ -33,8 +33,8 @@
             <div class="form-text">Focus stays here after submit; use a USB scanner or enter key.</div>
           </div>
           <div class="col-lg-4">
-            <label class="form-label fw-medium">Scan Book ID</label>
-            <input id="bookScanInput" class="form-control" placeholder="Scan book ID and press Enter" autocomplete="off" />
+            <label class="form-label fw-medium">Scan Accession Number</label>
+            <input id="bookScanInput" class="form-control" placeholder="Scan accession number and press Enter" autocomplete="off" />
             <div class="form-text">Each scan adds to the list; duplicates ignored.</div>
           </div>
           <div class="col-lg-4">
@@ -42,14 +42,31 @@
             <input type="number" min="1" value="14" name="due_days" class="form-control" />
           </div>
           <div class="col-lg-6">
-            <label class="form-label fw-medium">Person in charge (Staff)</label>
+            <label class="form-label fw-medium">
+              Person in charge (Staff)
+              {% if current_staff_id %}
+              <span class="badge bg-success ms-2">Auto-filled</span>
+              {% else %}
+              <span class="badge bg-warning ms-2">Please select</span>
+              {% endif %}
+            </label>
             <select class="form-select" name="staff_id" id="staffSelect" required>
-              <option value="" selected disabled>Select Staff</option>
+              <option value="" disabled {% if not current_staff_id %}selected{% endif %}>Select staff</option>
               {% for s in staff_list %}
-              <option value="{{ s.staff_id }}">{{ s.name }} ({{ s.position or 'Staff' }})</option>
+              <option value="{{ s.staff_id }}" {% if current_staff_id and s.staff_id == current_staff_id %}selected{% endif %}>{{ s.name }} ({{ s.position or 'Staff' }})</option>
               {% endfor %}
             </select>
-            <div class="form-text">Required for audit trail.</div>
+            {% if current_staff_id %}
+            <div class="form-text text-success">
+              <i class="fas fa-check-circle me-1"></i>
+              Logged in as: <strong>{{ current_user.name }}</strong>
+            </div>
+            {% else %}
+            <div class="form-text text-warning">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              No matching staff record for: <strong>{{ current_user.name }}</strong>. Please select manually.
+            </div>
+            {% endif %}
           </div>
           <div class="col-lg-6">
             <label class="form-label fw-medium">Admin (optional)</label>
@@ -67,7 +84,7 @@
               <table class="table table-striped mb-0" id="booksTable">
                 <thead>
                   <tr>
-                    <th style="width: 160px;">Book ID</th>
+                    <th style="width: 160px;">Accession Number</th>
                     <th>Title (optional quick lookup)</th>
                     <th class="text-end" style="width: 120px;">Action</th>
                   </tr>
@@ -159,9 +176,18 @@
 
   function addBook(id){
     const bid = String(id || '').trim();
-    if (!bid) return;
-    if (books.has(bid)) { showAlert('info', 'Duplicate scan ignored: ' + bid); beep(600,100); return; }
+    console.log('addBook called with:', bid);
+    if (!bid) {
+      console.log('Empty ID, returning');
+      return;
+    }
+    if (books.has(bid)) { 
+      showAlert('info', 'Duplicate scan ignored: ' + bid); 
+      beep(600,100); 
+      return; 
+    }
     books.set(bid, { id: bid, title: '' });
+    console.log('Book added, current books:', Array.from(books.keys()));
     const row = document.createElement('tr');
     row.id = 'row_' + bid;
     row.innerHTML = `
@@ -173,6 +199,7 @@
     `;
     booksTableBody.appendChild(row);
     syncHidden();
+    console.log('Hidden field value:', bookIdsHidden.value);
     beep(1200,120);
   }
 
@@ -222,10 +249,36 @@
 
   scanForm.addEventListener('submit', async (e)=>{
     e.preventDefault();
-    if (!studentInput.value.trim()) { showAlert('danger','Please scan a Student ID'); return; }
-    if (books.size === 0) { showAlert('warning','Scan at least one Book ID'); return; }
+    
+    // Auto-add any book in the scan input field before submitting
+    if (bookScanInput.value.trim()) {
+      addBook(bookScanInput.value);
+      bookScanInput.value = '';
+    }
+    
+    if (!studentInput.value.trim()) { 
+      showAlert('danger','Please enter a Student ID'); 
+      studentInput.focus();
+      return; 
+    }
+    
+    if (books.size === 0) { 
+      showAlert('warning','Please scan at least one Accession Number and press Enter to add it to the list'); 
+      bookScanInput.focus();
+      return; 
+    }
 
+    // Ensure hidden field is synced before creating FormData
+    syncHidden();
     const formData = new FormData(scanForm);
+    
+    // Debug: log what's being sent
+    console.log('Submitting:', {
+      student_id: formData.get('student_id'),
+      book_ids: formData.get('book_ids'),
+      staff_id: formData.get('staff_id'),
+      books_count: books.size
+    });
     try {
       const resp = await fetch(scanForm.action, { method:'POST', body: formData, headers: { 'X-Requested-With':'XMLHttpRequest' }, credentials: 'include' });
       const data = await resp.json();

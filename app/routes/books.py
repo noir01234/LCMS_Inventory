@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 from app.models.book_model import Book, Category
 from app import db
 from app.socket_events import broadcast_book_added, broadcast_book_updated, broadcast_book_deleted
+from datetime import datetime
 
 books_bp = Blueprint('books', __name__)
 
@@ -13,6 +14,11 @@ def list_books():
     search = request.args.get('search', '', type=str)
     category_id = request.args.get('category', type=int)
     availability = request.args.get('availability', '', type=str)
+    title = request.args.get('title', '', type=str)
+    author = request.args.get('author', '', type=str)
+    year_from = request.args.get('year_from', type=int)
+    year_to = request.args.get('year_to', type=int)
+    sort_by = request.args.get('sort_by', 'title', type=str)
     
     query = Book.query.filter_by(is_active=True)
     
@@ -21,7 +27,8 @@ def list_books():
             (Book.title.contains(search)) |
             (Book.author.contains(search)) |
             (Book.isbn.contains(search)) |
-            (Book.book_id.contains(search))
+            (Book.book_id.contains(search)) |
+            (Book.call_number.contains(search))
         )
     
     if category_id:
@@ -32,17 +39,58 @@ def list_books():
     elif availability == 'borrowed':
         query = query.filter(Book.available_copies == 0)
     
-    books = query.order_by(Book.title).paginate(
+    if title:
+        query = query.filter(Book.title.contains(title))
+    
+    if author:
+        query = query.filter(Book.author.contains(author))
+    
+    if year_from:
+        query = query.filter(Book.published_year >= year_from)
+    
+    if year_to:
+        query = query.filter(Book.published_year <= year_to)
+    
+    # Sorting
+    if sort_by == 'title':
+        query = query.order_by(Book.title)
+    elif sort_by == 'author':
+        query = query.order_by(Book.author)
+    elif sort_by == 'year_desc':
+        query = query.order_by(Book.published_year.desc())
+    elif sort_by == 'year_asc':
+        query = query.order_by(Book.published_year.asc())
+    elif sort_by == 'newest':
+        query = query.order_by(Book.created_at.desc())
+    else:
+        query = query.order_by(Book.title)
+    
+    books = query.paginate(
         page=page, per_page=15, error_out=False
     )
     
     categories = Category.query.order_by(Category.name).all()
     
+    # Get unique titles for filter
+    titles = db.session.query(Book.title).filter(Book.is_active == True).distinct().order_by(Book.title).all()
+    titles = [t[0] for t in titles]
+    
+    # Get unique authors for filter
+    authors = db.session.query(Book.author).filter(Book.is_active == True).distinct().order_by(Book.author).all()
+    authors = [a[0] for a in authors]
+    
     return render_template('books/list.html', 
                          books=books, 
                          categories=categories,
+                         titles=titles,
+                         authors=authors,
                          search=search,
-                         selected_category=category_id)
+                         selected_category=category_id,
+                         selected_title=title,
+                         selected_author=author,
+                         year_from=year_from,
+                         year_to=year_to,
+                         sort_by=sort_by)
 
 @books_bp.route('/add', methods=['GET', 'POST'])
 @login_required
@@ -61,13 +109,25 @@ def add_book():
         except Exception:
             pass
         book_id = request.form.get('book_id', '').strip()
+        call_number = request.form.get('call_number', '').strip()
         title = request.form.get('title', '').strip()
         author = request.form.get('author', '').strip()
+        edition = request.form.get('edition', '').strip()
+        volume = request.form.get('volume', '').strip()
+        pages = request.form.get('pages', type=int)
+        price = request.form.get('price', type=float)
+        published_year = request.form.get('published_year', type=int)
+        copyright_year = request.form.get('copyright_year', type=int)
         isbn = request.form.get('isbn', '').strip()
         # accept category_name (preferred) or category_id (fallback)
         category_name = (request.form.get('category_name') or '').strip()
         category_id = request.form.get('category_id')
         quantity = request.form.get('quantity', type=int)
+        date_received_str = request.form.get('date_received', '').strip()
+        
+        # Debug date_received
+        print(f'[DEBUG] date_received_str from form: "{date_received_str}"')
+        print(f'[DEBUG] date_received_str bool: {bool(date_received_str)}')
 
         # Validation
         if not all([book_id, title, author, quantity]) or (not category_name and not category_id):
@@ -119,17 +179,31 @@ def add_book():
 
         book = Book(
             book_id=book_id,
+            call_number=call_number if call_number else None,
             title=title,
             author=author,
+            edition=edition if edition else None,
+            volume=volume if volume else None,
+            pages=pages,
+            price=price,
+            published_year=published_year,
+            copyright_year=copyright_year,
             isbn=isbn if isbn else None,
             category_id=category.category_id,
             quantity=quantity,
-            available_copies=quantity
+            available_copies=quantity,
+            date_received=datetime.strptime(date_received_str, '%Y-%m-%d').date() if date_received_str else None
         )
+        
+        # Debug the book object
+        print(f'[DEBUG] Book created with date_received: {book.date_received}')
 
         try:
             db.session.add(book)
             db.session.commit()
+            
+            # Verify after commit
+            print(f'[DEBUG] After commit - book.date_received: {book.date_received}')
 
             success_msg = f'Book "{title}" added successfully!'
             if wants_json:
@@ -180,9 +254,17 @@ def edit_book(book_id):
         title = request.form.get('title', '').strip()
         author = request.form.get('author', '').strip()
         isbn = request.form.get('isbn', '').strip()
+        call_number = request.form.get('call_number', '').strip()
+        edition = request.form.get('edition', '').strip()
+        volume = request.form.get('volume', '').strip()
+        pages = request.form.get('pages', '').strip()
+        price = request.form.get('price', '').strip()
+        published_year = request.form.get('published_year', '').strip()
+        copyright_year = request.form.get('copyright_year', '').strip()
         category_name = (request.form.get('category_name') or '').strip()
         category_id = request.form.get('category_id')
         new_quantity = request.form.get('quantity', type=int)
+        date_received_str = request.form.get('date_received', '').strip()
 
         # Validation
         if not all([title, author, new_quantity]) or (not category_name and not category_id):
@@ -237,7 +319,15 @@ def edit_book(book_id):
         book.title = title
         book.author = author
         book.isbn = isbn if isbn else None
+        book.call_number = call_number if call_number else None
+        book.edition = edition if edition else None
+        book.volume = volume if volume else None
+        book.pages = int(pages) if pages and pages.isdigit() else None
+        book.price = float(price) if price else None
+        book.published_year = int(published_year) if published_year and published_year.isdigit() else None
+        book.copyright_year = int(copyright_year) if copyright_year and copyright_year.isdigit() else None
         book.category_id = category.category_id
+        book.date_received = datetime.strptime(date_received_str, '%Y-%m-%d').date() if date_received_str else None
 
         # Update quantity and available copies
         old_quantity = book.quantity
@@ -259,10 +349,18 @@ def edit_book(book_id):
                     'title': book.title,
                     'author': book.author,
                     'isbn': book.isbn,
+                    'call_number': book.call_number,
+                    'edition': book.edition,
+                    'volume': book.volume,
+                    'pages': book.pages,
+                    'price': book.price,
+                    'published_year': book.published_year,
+                    'copyright_year': book.copyright_year,
                     'category_id': book.category_id,
                     'category_name': category.name,
                     'quantity': book.quantity,
-                    'available_copies': book.available_copies
+                    'available_copies': book.available_copies,
+                    'date_received': book.date_received.strftime('%Y-%m-%d') if book.date_received else ''
                 }})
             flash(success_msg, 'success')
             return redirect(url_for('books.list_books'))

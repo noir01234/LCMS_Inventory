@@ -12,10 +12,10 @@
                     <i class="fas fa-book me-2 text-primary"></i>
                     Book Collection
                 </h1>
-                <p class="text-muted mb-0">Manage your library's book inventory</p>
+                <p class="text-muted mb-0">Browse and manage your library's book inventory</p>
             </div>
             <div class="d-flex gap-2">
-                {% if current_user.is_admin() %}
+                {% if current_user.can_manage_books() %}
                 <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBookModal">
                     <i class="fas fa-plus-circle me-2"></i>Add New Book
                 </button>
@@ -25,55 +25,204 @@
     </div>
 </div>
 
-<!-- Search and Filter Section -->
+<!-- Live Search Bar (searches all pages) -->
+<div class="card mb-3 shadow-sm">
+    <div class="card-body py-2">
+        <div class="input-group">
+            <span class="input-group-text bg-white border-end-0">
+                <i class="fas fa-search text-primary"></i>
+            </span>
+            <input type="text" 
+                   class="form-control border-start-0 ps-0" 
+                   id="liveSearchInput"
+                   placeholder="Live search: Type title, author, ISBN, call number... (searches all pages)"
+                   autocomplete="off"
+                   style="box-shadow: none;">
+            <button class="btn btn-outline-secondary" type="button" id="clearLiveSearch" style="display: none;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <small class="text-muted d-block mt-1">
+            <i class="fas fa-info-circle me-1"></i>
+            <span id="searchResultCount">Type to search across all pages</span>
+        </small>
+    </div>
+</div>
+
+<!-- Search and Filters Section -->
 <div class="card mb-4">
     <div class="card-body">
-        <form method="GET" class="row g-3" id="searchForm">
-            <div class="col-md-4">
-                <label for="search" class="form-label fw-medium">Search Books</label>
-                <div class="input-group">
-                    <span class="input-group-text">
-                        <i class="fas fa-search"></i>
-                    </span>
-                    <input type="text"
-                           class="form-control"
-                           id="search"
+        <form method="GET" action="{{ url_for('books.list_books') }}" id="filterForm">
+            <div class="row g-3">
+                <!-- Search -->
+                <div class="col-md-4">
+                    <label for="searchInput" class="form-label fw-medium">
+                        <i class="fas fa-filter me-2"></i>Filter Search
+                    </label>
+                    <input type="text" 
+                           class="form-control" 
+                           id="searchInput" 
                            name="search"
-                           value="{{ search }}"
-                           placeholder="Title, author, or ISBN...">
+                           value="{{ search or '' }}"
+                           placeholder="Filter by title, author, ISBN..." 
+                           autocomplete="off">
                 </div>
-            </div>
-            <div class="col-md-3">
-                <label for="category" class="form-label fw-medium">Category</label>
-                <select class="form-select" id="category" name="category">
-                    <option value="">All Categories</option>
-                    {% for category in categories %}
-                    <option value="{{ category.category_id }}"
-                            {% if selected_category == category.category_id %}selected{% endif %}>
-                        {{ category.name }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label for="availability" class="form-label fw-medium">Availability</label>
-                <select class="form-select" id="availability" name="availability">
-                    <option value="">All Books</option>
-                    <option value="available">Available Only</option>
-                    <option value="borrowed">Currently Borrowed</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <div class="form-label fw-medium" aria-hidden="true">&nbsp;</div>
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-filter me-1"></i>Filter
-                    </button>
+                
+                <!-- Category Filter -->
+                <div class="col-md-2">
+                    <label for="categoryFilter" class="form-label fw-medium">
+                        <i class="fas fa-bookmark me-2"></i>Category
+                    </label>
+                    <select class="form-select" id="categoryFilter" name="category">
+                        <option value="">All</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.category_id }}" {% if selected_category == cat.category_id %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Author Filter -->
+                <div class="col-md-2">
+                    <label for="authorFilter" class="form-label fw-medium">
+                        <i class="fas fa-user-edit me-2"></i>Author
+                    </label>
+                    <select class="form-select" id="authorFilter" name="author">
+                        <option value="">All Authors</option>
+                        {% for auth in authors %}
+                        <option value="{{ auth }}" {% if selected_author == auth %}selected{% endif %}>
+                            {{ auth }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Year Published Filter -->
+                <div class="col-md-2">
+                    <label for="yearPublished" class="form-label fw-medium">
+                        <i class="fas fa-calendar me-2"></i>Year
+                    </label>
+                    <input type="number" 
+                           class="form-control" 
+                           id="yearPublished"
+                           name="year_published" 
+                           value="{{ request.args.get('year_published', '') }}"
+                           placeholder="e.g., 2020" 
+                           min="1800" 
+                           max="{{ current_date.year }}">
+                </div>
+                
+                <!-- Sort By -->
+                <div class="col-md-2">
+                    <label for="sortFilter" class="form-label fw-medium">
+                        <i class="fas fa-sort me-2"></i>Sort By
+                    </label>
+                    <select class="form-select" id="sortFilter" name="sort_by">
+                        <option value="title" {% if sort_by == 'title' %}selected{% endif %}>Title A-Z</option>
+                        <option value="author" {% if sort_by == 'author' %}selected{% endif %}>Author A-Z</option>
+                        <option value="year_desc" {% if sort_by == 'year_desc' %}selected{% endif %}>Newest Year</option>
+                        <option value="year_asc" {% if sort_by == 'year_asc' %}selected{% endif %}>Oldest Year</option>
+                        <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Recently Added</option>
+                    </select>
+                </div>
+                
+                <!-- Year Range -->
+                <div class="col-md-6">
+                    <label class="form-label fw-medium">
+                        <i class="fas fa-calendar-alt me-2"></i>Publication Year
+                    </label>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <input type="number" 
+                                   class="form-control" 
+                                   name="year_from" 
+                                   value="{{ year_from or '' }}"
+                                   placeholder="From (e.g., 2000)" 
+                                   min="1800" 
+                                   max="{{ current_date.year }}">
+                        </div>
+                        <div class="col-6">
+                            <input type="number" 
+                                   class="form-control" 
+                                   name="year_to" 
+                                   value="{{ year_to or '' }}"
+                                   placeholder="To (e.g., {{ current_date.year }})" 
+                                   min="1800" 
+                                   max="{{ current_date.year }}">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="d-flex gap-2 w-100">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fas fa-filter me-2"></i>Apply Filters
+                        </button>
+                        <a href="{{ url_for('books.list_books') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-redo me-1"></i>Clear
+                        </a>
+                    </div>
                 </div>
             </div>
         </form>
+        
+        <!-- Active Filters Display -->
+        {% set has_filters = search or selected_category or selected_author or year_from or year_to or (sort_by and sort_by != 'title') %}
+        {% if has_filters %}
+        <div class="mt-3 pt-3 border-top">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <small class="text-muted fw-medium">Active Filters:</small>
+                {% if search %}
+                <span class="badge bg-primary">
+                    <i class="fas fa-search me-1"></i> "{{ search }}"
+                    <a href="{{ url_for('books.list_books', category=selected_category, author=selected_author, year_from=year_from, year_to=year_to, sort_by=sort_by) }}" 
+                       class="text-white ms-1" style="text-decoration: none;">×</a>
+                </span>
+                {% endif %}
+                {% if selected_category %}
+                {% set cat_name = categories | selectattr('category_id', 'equalto', selected_category) | map(attribute='name') | first %}
+                <span class="badge bg-info">
+                    <i class="fas fa-bookmark me-1"></i> {{ cat_name }}
+                    <a href="{{ url_for('books.list_books', search=search, author=selected_author, year_from=year_from, year_to=year_to, sort_by=sort_by) }}" 
+                       class="text-white ms-1" style="text-decoration: none;">×</a>
+                </span>
+                {% endif %}
+                {% if selected_author %}
+                <span class="badge bg-secondary">
+                    <i class="fas fa-user-edit me-1"></i> {{ selected_author }}
+                    <a href="{{ url_for('books.list_books', search=search, category=selected_category, year_from=year_from, year_to=year_to, sort_by=sort_by) }}" 
+                       class="text-white ms-1" style="text-decoration: none;">×</a>
+                </span>
+                {% endif %}
+                {% if year_from or year_to %}
+                <span class="badge bg-warning text-dark">
+                    <i class="fas fa-calendar-alt me-1"></i> 
+                    {% if year_from and year_to %}{{ year_from }} - {{ year_to }}
+                    {% elif year_from %}From {{ year_from }}
+                    {% else %}Up to {{ year_to }}{% endif %}
+                    <a href="{{ url_for('books.list_books', search=search, category=selected_category, author=selected_author, sort_by=sort_by) }}" 
+                       class="text-dark ms-1" style="text-decoration: none;">×</a>
+                </span>
+                {% endif %}
+                {% if sort_by and sort_by != 'title' %}
+                <span class="badge bg-dark">
+                    <i class="fas fa-sort me-1"></i> 
+                    {% if sort_by == 'author' %}Author A-Z
+                    {% elif sort_by == 'year_desc' %}Newest Year
+                    {% elif sort_by == 'year_asc' %}Oldest Year
+                    {% elif sort_by == 'newest' %}Recently Added
+                    {% endif %}
+                    <a href="{{ url_for('books.list_books', search=search, category=selected_category, author=selected_author, year_from=year_from, year_to=year_to) }}" 
+                       class="text-white ms-1" style="text-decoration: none;">×</a>
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
-    </div>
+</div>
 
 <!-- Books Grid -->
 <div class="card">
@@ -90,84 +239,165 @@
         <div id="booksGrid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
             {% for book in books.items %}
             <div class="col" id="book_col_{{ book.book_id }}">
-                <div class="book-card card h-100 spine--{{ (book.category.name | lower | replace(' ', '-')) }}"
+                <div class="book-card card h-100 border-0 position-relative overflow-hidden"
+                     style="background: white; border-radius: 12px; transition: all 0.3s ease; box-shadow: 0 2px 12px rgba(79, 176, 209, 0.08);"
+                     onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 12px 24px rgba(79, 176, 209, 0.15)';"
+                     onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(79, 176, 209, 0.08)';"
                      data-book-id="{{ book.book_id }}"
                      data-book-title="{{ book.title }}"
                      data-book-author="{{ book.author }}"
-                     data-book-isbn="{{ book.isbn or '' }}"
                      data-book-category-name="{{ book.category.name }}"
                      data-book-category-id="{{ book.category_id }}"
                      data-book-quantity="{{ book.quantity }}"
                      data-book-available="{{ book.available_copies }}"
                      data-book-borrowed="{{ book.borrowed_copies }}">
-                    <div class="book-ribbon" aria-hidden="true"></div>
-                    <div class="book-spine"></div>
-                    {% if current_user.is_admin() %}
-                    <div class="book-actions d-flex gap-1">
+                    
+                    <!-- Top Accent Line -->
+                    <div class="position-absolute top-0 start-0 w-100" style="height: 3px; background: linear-gradient(90deg, #4FB0D1 0%, #3da3c4 100%);"></div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="book-actions d-flex gap-2 position-absolute" style="top: 12px; right: 12px; z-index: 10;">
                         <button type="button" 
-                                class="btn btn-outline-light btn-sm view-book" 
+                                class="btn btn-sm view-book" 
+                                style="background: white; color: #4FB0D1; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                                 data-book-id="{{ book.book_id }}"
+                                data-book-call-number="{{ book.call_number or '' }}"
                                 data-book-title="{{ book.title }}"
                                 data-book-author="{{ book.author }}"
-                                data-book-isbn="{{ book.isbn or '' }}"
+                                data-book-edition="{{ book.edition or '' }}"
+                                data-book-volume="{{ book.volume or '' }}"
+                                data-book-pages="{{ book.pages or '' }}"
+                                data-book-price="{{ book.price or '' }}"
+                                data-book-published-year="{{ book.published_year or '' }}"
+                                data-book-copyright-year="{{ book.copyright_year or '' }}"
                                 data-book-category-name="{{ book.category.name }}"
                                 data-book-category-id="{{ book.category_id }}"
                                 data-book-quantity="{{ book.quantity }}"
                                 data-book-available="{{ book.available_copies }}"
                                 data-book-borrowed="{{ book.borrowed_copies }}"
+                                data-book-date-received="{{ book.date_received.strftime('%Y-%m-%d') if book.date_received else '' }}"
                                 title="View Details">
                             <i class="fas fa-eye"></i>
                         </button>
+                        {% if current_user.can_manage_books() %}
                         <button type="button" 
-                                class="btn btn-outline-light btn-sm edit-book" 
+                                class="btn btn-sm edit-book" 
+                                style="background: white; color: #f59e0b; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                                 data-book-id="{{ book.book_id }}"
+                                data-book-call-number="{{ book.call_number or '' }}"
                                 data-book-title="{{ book.title }}"
                                 data-book-author="{{ book.author }}"
-                                data-book-isbn="{{ book.isbn or '' }}"
+                                data-book-edition="{{ book.edition or '' }}"
+                                data-book-volume="{{ book.volume or '' }}"
+                                data-book-pages="{{ book.pages or '' }}"
+                                data-book-price="{{ book.price or '' }}"
+                                data-book-published-year="{{ book.published_year or '' }}"
+                                data-book-copyright-year="{{ book.copyright_year or '' }}"
                                 data-book-category-name="{{ book.category.name }}"
                                 data-book-category-id="{{ book.category_id }}"
                                 data-book-quantity="{{ book.quantity }}"
+                                data-book-date-received="{{ book.date_received.strftime('%Y-%m-%d') if book.date_received else '' }}"
                                 title="Edit Book">
                             <i class="fas fa-edit"></i>
                         </button>
                         <button type="button" 
-                                class="btn btn-outline-light btn-sm delete-book" 
+                                class="btn btn-sm delete-book" 
+                                style="background: white; color: #ef4444; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                                 data-book-id="{{ book.book_id }}"
                                 data-book-title="{{ book.title }}"
                                 title="Delete Book">
                             <i class="fas fa-trash"></i>
                         </button>
+                        {% endif %}
                     </div>
-                    {% endif %}
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-2">
-                            <div class="d-flex align-items-start">
-                                <div class="book-icon me-3">
-                                    <i class="fas fa-book text-primary"></i>
-                                </div>
-                                <div>
-                                    <div class="fw-bold text-dark mb-1 book-title">{{ book.title }}</div>
-                                    <div class="text-muted small mb-1 book-meta">by {{ book.author }}</div>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <span class="badge bg-light text-dark">{{ book.book_id }}</span>
-                                        {% if book.isbn %}
-                                        <span class="badge bg-light text-muted">ISBN: {{ book.isbn }}</span>
-                                        {% endif %}
-                                    </div>
-                                </div>
+                    
+                    <!-- Book Content -->
+                    <div class="card-body d-flex flex-column" style="padding: 1.5rem;">
+                        <!-- Book Icon -->
+                        <div class="text-center mb-3">
+                            <div class="d-inline-flex align-items-center justify-content-center" 
+                                 style="width: 90px; height: 90px; background: linear-gradient(135deg, rgba(79, 176, 209, 0.1) 0%, rgba(79, 176, 209, 0.05) 100%); border-radius: 16px;">
+                                <i class="fas fa-book-open" style="font-size: 2.5rem; color: #4FB0D1;"></i>
                             </div>
                         </div>
+                        
+                        <!-- Book Title -->
+                        <div class="mb-2">
+                            <h6 class="fw-bold text-center mb-0 book-title" style="color: #1f2937; line-height: 1.4; font-size: 0.95rem; min-height: 2.6rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                {{ book.title }}
+                            </h6>
+                        </div>
+                        
+                        <!-- Book Metadata Table -->
+                        <div class="mb-3" style="font-size: 0.8rem;">
+                            <table class="table table-sm mb-0" style="font-size: 0.8rem;">
+                                <tbody>
+                                    <tr style="border: none;">
+                                        <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                            <i class="fas fa-user-edit me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Author
+                                        </td>
+                                        <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                            {{ book.author }}
+                                        </td>
+                                    </tr>
+                                    {% if book.edition %}
+                                    <tr style="border: none;">
+                                        <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                            <i class="fas fa-layer-group me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Edition
+                                        </td>
+                                        <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                            {{ book.edition }}
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                    {% if book.volume %}
+                                    <tr style="border: none;">
+                                        <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                            <i class="fas fa-book me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Volume
+                                        </td>
+                                        <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                            {{ book.volume }}
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                    {% if book.date_received %}
+                                    <tr style="border: none;">
+                                        <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                            <i class="fas fa-calendar-check me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Received
+                                        </td>
+                                        <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                            {{ book.date_received.strftime('%b %d, %Y') }}
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Book Identifiers -->
                         <div class="mt-auto">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="badge bg-info bg-opacity-10 text-info border border-info">{{ book.category.name }}</span>
-                                <div class="d-flex align-items-center">
-                                    <div class="availability-indicator me-2 {% if book.available_copies > 0 %}bg-success{% else %}bg-danger{% endif %}"></div>
-                                    <small class="text-muted">{{ book.available_copies }}/{{ book.quantity }} Available</small>
-                                </div>
+                            <div class="d-flex justify-content-center flex-wrap gap-2 mb-3">
+                                <span class="badge" style="background: #4FB0D1; color: white; font-weight: 500; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px;">
+                                    <i class="fas fa-barcode me-1"></i>{{ book.book_id }}
+                                </span>
+                                {% if book.call_number %}
+                                <span class="badge" style="background: #f3f4f6; color: #6b7280; font-weight: 500; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px;">
+                                    <i class="fas fa-bookmark me-1"></i>{{ book.call_number }}
+                                </span>
+                                {% endif %}
                             </div>
-                            {% set pct = (book.available_copies / book.quantity * 100) | round(0, 'floor') if book.quantity else 0 %}
-                            <div class="availability-bar" data-pct="{{ pct }}" aria-hidden="true">
-                                <div class="availability-fill"></div>
+                            
+                            <!-- Footer -->
+                            <div class="d-flex justify-content-between align-items-center pt-3" style="border-top: 1px solid #e5e7eb;">
+                                <span class="badge" style="background: rgba(79, 176, 209, 0.1); color: #0891b2; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px; font-weight: 600;">
+                                    {{ book.category.name }}
+                                </span>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: {% if book.available_copies > 0 %}#10b981{% else %}#ef4444{% endif %}; box-shadow: 0 0 0 2px {% if book.available_copies > 0 %}rgba(16, 185, 129, 0.2){% else %}rgba(239, 68, 68, 0.2){% endif %};"></span>
+                                    <small class="fw-semibold" style="font-size: 0.75rem; color: #374151;">
+                                        {{ book.available_copies }}<span class="text-muted">/{{ book.quantity }}</span>
+                                    </small>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -180,8 +410,8 @@
             <i class="fas fa-book-open fa-4x text-muted mb-4"></i>
             <h5 class="text-muted">No books found</h5>
             <p class="text-muted mb-4">
-                {% if search or selected_category %}
-                No books match your current filters. Try adjusting your search criteria.
+                {% if search or selected_category or selected_author or year_from or year_to %}
+                No books match your current filters. Try adjusting your search criteria or clearing filters.
                 {% else %}
                 Your library collection is empty. Start by adding some books.
                 {% endif %}
@@ -254,26 +484,32 @@
                     <div id="addBookError" class="alert alert-danger d-none" role="alert"></div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="add_book_id" class="form-label fw-medium">Book ID *</label>
+                            <label for="add_book_id" class="form-label fw-medium">
+                                <i class="fas fa-hashtag text-primary me-1"></i>Accession Number *
+                            </label>
                             <input type="text" 
                                    class="form-control" 
                                    id="add_book_id" 
                                    name="book_id" 
-                                   placeholder="e.g., BK001"
+                                   placeholder="e.g., ACC001"
                                    required>
                         </div>
                         
                         <div class="col-md-6">
-                            <label for="add_isbn" class="form-label fw-medium">ISBN</label>
+                            <label for="add_call_number" class="form-label fw-medium">
+                                <i class="fas fa-tag text-primary me-1"></i>Call Number
+                            </label>
                             <input type="text" 
                                    class="form-control" 
-                                   id="add_isbn" 
-                                   name="isbn" 
-                                   placeholder="978-0-123456-78-9">
+                                   id="add_call_number" 
+                                   name="call_number" 
+                                   placeholder="e.g., 005.1 SMI">
                         </div>
                         
                         <div class="col-12">
-                            <label for="add_title" class="form-label fw-medium">Title *</label>
+                            <label for="add_title" class="form-label fw-medium">
+                                <i class="fas fa-book text-primary me-1"></i>Title *
+                            </label>
                             <input type="text" 
                                    class="form-control" 
                                    id="add_title" 
@@ -283,7 +519,9 @@
                         </div>
                         
                         <div class="col-md-6">
-                            <label for="add_author" class="form-label fw-medium">Author *</label>
+                            <label for="add_author" class="form-label fw-medium">
+                                <i class="fas fa-user-edit text-primary me-1"></i>Author *
+                            </label>
                             <input type="text" 
                                    class="form-control" 
                                    id="add_author" 
@@ -293,12 +531,83 @@
                         </div>
                         
                         <div class="col-md-6">
-                            <label for="add_category_name" class="form-label fw-medium">Category *</label>
-                            <input type="text" class="form-control" id="add_category_name" name="category_name" list="categoryOptions" placeholder="e.g., Fiction" required>
+                            <label for="add_category_name" class="form-label fw-medium">
+                                <i class="fas fa-folder text-primary me-1"></i>Category *
+                            </label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_category_name" 
+                                   name="category_name" 
+                                   list="categoryOptions" 
+                                   placeholder="e.g., Fiction" 
+                                   required>
                         </div>
                         
-                        <div class="col-md-6">
-                            <label for="add_quantity" class="form-label fw-medium">Quantity *</label>
+                        <div class="col-md-4">
+                            <label for="add_edition" class="form-label fw-medium">Edition</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_edition" 
+                                   name="edition" 
+                                   placeholder="e.g., 1st Edition">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="add_volume" class="form-label fw-medium">Volume</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="add_volume" 
+                                   name="volume" 
+                                   placeholder="e.g., Vol. 1">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="add_pages" class="form-label fw-medium">Pages</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="add_pages" 
+                                   name="pages" 
+                                   min="1" 
+                                   placeholder="e.g., 350">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="add_price" class="form-label fw-medium">Price (₱)</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="add_price" 
+                                   name="price" 
+                                   step="0.01" 
+                                   min="0" 
+                                   placeholder="e.g., 599.99">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="add_published_year" class="form-label fw-medium">Published Year</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="add_published_year" 
+                                   name="published_year" 
+                                   min="1800" 
+                                   max="2100" 
+                                   placeholder="e.g., 2023">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="add_copyright_year" class="form-label fw-medium">Copyright Year</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="add_copyright_year" 
+                                   name="copyright_year" 
+                                   min="1800" 
+                                   max="2100" 
+                                   placeholder="e.g., 2023">
+                        </div>
+                        
+                        <div class="col-md-12">
+                            <label for="add_quantity" class="form-label fw-medium">
+                                <i class="fas fa-boxes text-primary me-1"></i>Quantity *
+                            </label>
                             <input type="number" 
                                    class="form-control" 
                                    id="add_quantity" 
@@ -306,6 +615,17 @@
                                    min="1" 
                                    value="1"
                                    required>
+                        </div>
+                        
+                        <div class="col-md-12">
+                            <label for="add_date_received" class="form-label fw-medium">
+                                <i class="fas fa-calendar-check text-primary me-1"></i>Date Received
+                            </label>
+                            <input type="date" 
+                                   class="form-control" 
+                                   id="add_date_received" 
+                                   name="date_received">
+                            <div class="form-text">Date when book was acquired</div>
                         </div>
                     </div>
                 </div>
@@ -336,7 +656,7 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="edit_book_id" class="form-label fw-medium">Book ID</label>
+                            <label for="edit_book_id" class="form-label fw-medium">Accession Number</label>
                             <input type="text" 
                                    class="form-control" 
                                    id="edit_book_id" 
@@ -345,11 +665,11 @@
                         </div>
                         
                         <div class="col-md-6">
-                            <label for="edit_isbn" class="form-label fw-medium">ISBN</label>
+                            <label for="edit_call_number" class="form-label fw-medium">Call Number</label>
                             <input type="text" 
                                    class="form-control" 
-                                   id="edit_isbn" 
-                                   name="isbn">
+                                   id="edit_call_number" 
+                                   name="call_number">
                         </div>
                         
                         <div class="col-12">
@@ -372,10 +692,70 @@
                         
                         <div class="col-md-6">
                             <label for="edit_category_name" class="form-label fw-medium">Category *</label>
-                            <input type="text" class="form-control" id="edit_category_name" name="category_name" list="categoryOptions" required>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_category_name" 
+                                   name="category_name" 
+                                   list="categoryOptions" 
+                                   required>
                         </div>
                         
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <label for="edit_edition" class="form-label fw-medium">Edition</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_edition" 
+                                   name="edition">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="edit_volume" class="form-label fw-medium">Volume</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="edit_volume" 
+                                   name="volume">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="edit_pages" class="form-label fw-medium">Pages</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="edit_pages" 
+                                   name="pages" 
+                                   min="1">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="edit_price" class="form-label fw-medium">Price (₱)</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="edit_price" 
+                                   name="price" 
+                                   step="0.01" 
+                                   min="0">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="edit_published_year" class="form-label fw-medium">Published Year</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="edit_published_year" 
+                                   name="published_year" 
+                                   min="1800" 
+                                   max="2100">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label for="edit_copyright_year" class="form-label fw-medium">Copyright Year</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="edit_copyright_year" 
+                                   name="copyright_year" 
+                                   min="1800" 
+                                   max="2100">
+                        </div>
+                        
+                        <div class="col-md-12">
                             <label for="edit_quantity" class="form-label fw-medium">Quantity *</label>
                             <input type="number" 
                                    class="form-control" 
@@ -383,6 +763,17 @@
                                    name="quantity" 
                                    min="1" 
                                    required>
+                        </div>
+                        
+                        <div class="col-md-12">
+                            <label for="edit_date_received" class="form-label fw-medium">
+                                <i class="fas fa-calendar-check text-primary me-1"></i>Date Received
+                            </label>
+                            <input type="date" 
+                                   class="form-control" 
+                                   id="edit_date_received" 
+                                   name="date_received">
+                            <div class="form-text">Date when book was acquired</div>
                         </div>
                     </div>
                 </div>
@@ -412,41 +803,106 @@
             <div class="modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <strong>Book ID:</strong>
-                        <p id="view_book_id" class="mb-2"></p>
+                        <strong><i class="fas fa-hashtag text-primary me-1"></i>Accession Number:</strong>
+                        <p id="view_book_id" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-6">
-                        <strong>ISBN:</strong>
-                        <p id="view_isbn" class="mb-2"></p>
+                        <strong><i class="fas fa-barcode text-primary me-1"></i>Call Number:</strong>
+                        <p id="view_call_number" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-12">
-                        <strong>Title:</strong>
-                        <p id="view_title" class="mb-2"></p>
+                        <strong><i class="fas fa-book text-primary me-1"></i>Title:</strong>
+                        <p id="view_title" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-6">
-                        <strong>Author:</strong>
-                        <p id="view_author" class="mb-2"></p>
+                        <strong><i class="fas fa-user-edit text-primary me-1"></i>Author:</strong>
+                        <p id="view_author" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-6">
-                        <strong>Category:</strong>
-                        <p id="view_category" class="mb-2"></p>
+                        <strong><i class="fas fa-tag text-primary me-1"></i>Category:</strong>
+                        <p id="view_category" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong><i class="fas fa-book-open text-primary me-1"></i>Edition:</strong>
+                        <p id="view_edition" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-4">
-                        <strong>Total Copies:</strong>
-                        <p id="view_quantity" class="mb-2"></p>
+                        <strong><i class="fas fa-books text-primary me-1"></i>Volume:</strong>
+                        <p id="view_volume" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-4">
-                        <strong>Available:</strong>
-                        <p id="view_available" class="mb-2"></p>
+                        <strong><i class="fas fa-file-alt text-primary me-1"></i>Pages:</strong>
+                        <p id="view_pages" class="mb-2 ms-3"></p>
                     </div>
                     <div class="col-md-4">
-                        <strong>Borrowed:</strong>
-                        <p id="view_borrowed" class="mb-2"></p>
+                        <strong><i class="fas fa-peso-sign text-primary me-1"></i>Price:</strong>
+                        <p id="view_price" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong><i class="fas fa-calendar-alt text-primary me-1"></i>Published Year:</strong>
+                        <p id="view_published_year" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong><i class="fas fa-copyright text-primary me-1"></i>Copyright Year:</strong>
+                        <p id="view_copyright_year" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong><i class="fas fa-boxes text-success me-1"></i>Total Copies:</strong>
+                        <p id="view_quantity" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong><i class="fas fa-check-circle text-success me-1"></i>Available:</strong>
+                        <p id="view_available" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <strong><i class="fas fa-hand-holding text-info me-1"></i>Borrowed:</strong>
+                        <p id="view_borrowed" class="mb-2 ms-3"></p>
+                    </div>
+                    <div class="col-md-12">
+                        <strong><i class="fas fa-calendar-check text-primary me-1"></i>Date Received:</strong>
+                        <p id="view_date_received" class="mb-2 ms-3"></p>
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body text-center p-5">
+                <i class="fas fa-check-circle fa-5x text-success mb-3"></i>
+                <h4 class="mb-3 fw-bold text-success" id="successTitle">Success!</h4>
+                <p class="text-muted mb-4" id="successMessage">Operation completed successfully.</p>
+                <button type="button" class="btn btn-success px-4" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteBookModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body text-center p-5">
+                <i class="fas fa-exclamation-triangle fa-5x text-warning mb-3"></i>
+                <h4 class="mb-3 fw-bold">Confirm Deletion</h4>
+                <p class="text-muted mb-2">Are you sure you want to delete this book?</p>
+                <p class="mb-4"><strong id="deleteBookTitle" class="text-danger"></strong></p>
+                <p class="text-muted small">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer justify-content-center border-0 pt-0">
+                <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger px-4">
+                    <i class="fas fa-trash me-2"></i>Yes, Delete
+                </button>
             </div>
         </div>
     </div>
@@ -592,9 +1048,12 @@
 <script>
 function initBooksPage() {
     console.info('[BOOKS] Init');
-    // Make sure admin flag is available for client renderer
+    // Make sure permission flags are available for client renderer
     if (typeof document.body.dataset.isAdmin === 'undefined') {
         document.body.dataset.isAdmin = '{{ "true" if current_user.is_admin() else "false" }}';
+    }
+    if (typeof document.body.dataset.canManageBooks === 'undefined') {
+        document.body.dataset.canManageBooks = '{{ "true" if current_user.can_manage_books() else "false" }}';
     }
 
     function initAvailabilityBars(scope) {
@@ -606,6 +1065,7 @@ function initBooksPage() {
         });
     }
     // Socket.IO: join books room for realtime updates
+    let myRecentBookIds = new Set(); // Track books we just added to prevent duplicates
     try {
         const socket = io();
         socket.emit('join_books');
@@ -613,8 +1073,21 @@ function initBooksPage() {
             console.log('[BOOKS][SOCKET] book_added', data);
             const grid = document.getElementById('booksGrid');
             if (!grid) return;
-            const existing = grid.querySelector(`.book-card[data-book-id="${data.book_id}"]`);
-            if (existing) return;
+            
+            // Skip if this is a book we just added ourselves
+            if (myRecentBookIds.has(data.book_id)) {
+                console.log('[BOOKS][SOCKET] Skipping duplicate book_added for', data.book_id);
+                return;
+            }
+            
+            // Check both the card and the column
+            const existing = grid.querySelector(`[data-book-id="${data.book_id}"]`) || 
+                           document.getElementById(`book_col_${data.book_id}`);
+            if (existing) {
+                console.log('[BOOKS][SOCKET] Book already exists in DOM, skipping');
+                return;
+            }
+            
             const temp = document.createElement('div');
             temp.innerHTML = renderBookCard(data).trim();
             const newCol = temp.firstElementChild;
@@ -635,7 +1108,6 @@ function initBooksPage() {
             const fresh = temp.firstElementChild;
             col.replaceWith(fresh);
             bindCardHandlers(fresh);
-            initAvailabilityBars(fresh);
             updateHeaderCounter();
         });
         socket.on('book_deleted', function(data) {
@@ -673,83 +1145,166 @@ function initBooksPage() {
         const available = Number(book.available_copies || 0);
         const borrowed = Math.max(0, total - available);
         const isAvailable = available > 0;
-        const pct = total > 0 ? Math.floor((available / total) * 100) : 0;
-        const isbnBadge = book.isbn ? `<span class="badge bg-light text-muted">ISBN: ${book.isbn}</span>` : '';
-        const availabilityDot = isAvailable ? 'bg-success' : 'bg-danger';
         const categoryName = book.category_name || '';
-        const spineClass = categoryName.toString().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
-        const isAdmin = document.body.dataset.isAdmin === 'true';
+        const canManageBooks = document.body.dataset.canManageBooks === 'true';
+        
+        // Format date if exists
+        let dateReceivedHtml = '';
+        if (book.date_received) {
+            const dateObj = new Date(book.date_received + 'T00:00:00');
+            const formatted = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+            dateReceivedHtml = `
+                <tr style="border: none;">
+                    <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                        <i class="fas fa-calendar-check me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Received
+                    </td>
+                    <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                        ${formatted}
+                    </td>
+                </tr>`;
+        }
+        
         return `
         <div class="col" id="book_col_${book.book_id}">
-            <div class="book-card card h-100 spine--${spineClass}" data-book-id="${book.book_id}">
-                <div class="book-ribbon" aria-hidden="true"></div>
-                <div class="book-spine"></div>
-                ${isAdmin ? `
-                <div class="book-actions d-flex gap-1">
+            <div class="book-card card h-100 border-0 position-relative overflow-hidden"
+                 style="background: white; border-radius: 12px; transition: all 0.3s ease; box-shadow: 0 2px 12px rgba(79, 176, 209, 0.08);"
+                 onmouseover="this.style.transform='translateY(-5px)'; this.style.boxShadow='0 12px 24px rgba(79, 176, 209, 0.15)';"
+                 onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 12px rgba(79, 176, 209, 0.08)';"
+                 data-book-id="${book.book_id}"
+                 data-book-title="${book.title}"
+                 data-book-author="${book.author}"
+                 data-book-category-name="${categoryName}"
+                 data-book-category-id="${book.category_id || ''}"
+                 data-book-quantity="${total}"
+                 data-book-available="${available}"
+                 data-book-borrowed="${borrowed}">
+                
+                <div class="position-absolute top-0 start-0 w-100" style="height: 3px; background: linear-gradient(90deg, #4FB0D1 0%, #3da3c4 100%);"></div>
+                
+                <div class="book-actions d-flex gap-2 position-absolute" style="top: 12px; right: 12px; z-index: 10;">
                     <button type="button" 
-                            class="btn btn-outline-light btn-sm view-book" 
+                            class="btn btn-sm view-book" 
+                            style="background: white; color: #4FB0D1; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                             data-book-id="${book.book_id}"
+                            data-book-call-number="${book.call_number || ''}"
                             data-book-title="${book.title}"
                             data-book-author="${book.author}"
-                            data-book-isbn="${book.isbn || ''}"
+                            data-book-edition="${book.edition || ''}"
+                            data-book-volume="${book.volume || ''}"
+                            data-book-pages="${book.pages || ''}"
+                            data-book-price="${book.price || ''}"
+                            data-book-published-year="${book.published_year || ''}"
+                            data-book-copyright-year="${book.copyright_year || ''}"
                             data-book-category-name="${categoryName}"
                             data-book-category-id="${book.category_id || ''}"
                             data-book-quantity="${total}"
                             data-book-available="${available}"
                             data-book-borrowed="${borrowed}"
-                            data-bs-toggle="tooltip" 
+                            data-book-date-received="${book.date_received || ''}"
                             title="View Details">
                         <i class="fas fa-eye"></i>
                     </button>
+                    ${canManageBooks ? `
                     <button type="button" 
-                            class="btn btn-outline-light btn-sm edit-book" 
+                            class="btn btn-sm edit-book" 
+                            style="background: white; color: #f59e0b; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                             data-book-id="${book.book_id}"
+                            data-book-call-number="${book.call_number || ''}"
                             data-book-title="${book.title}"
                             data-book-author="${book.author}"
-                            data-book-isbn="${book.isbn || ''}"
+                            data-book-edition="${book.edition || ''}"
+                            data-book-volume="${book.volume || ''}"
+                            data-book-pages="${book.pages || ''}"
+                            data-book-price="${book.price || ''}"
+                            data-book-published-year="${book.published_year || ''}"
+                            data-book-copyright-year="${book.copyright_year || ''}"
                             data-book-category-name="${categoryName}"
                             data-book-category-id="${book.category_id || ''}"
                             data-book-quantity="${total}"
-                            data-bs-toggle="tooltip" 
+                            data-book-date-received="${book.date_received || ''}"
                             title="Edit Book">
                         <i class="fas fa-edit"></i>
                     </button>
                     <button type="button" 
-                            class="btn btn-outline-light btn-sm delete-book" 
+                            class="btn btn-sm delete-book" 
+                            style="background: white; color: #ef4444; width: 32px; height: 32px; border-radius: 8px; padding: 0; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
                             data-book-id="${book.book_id}"
                             data-book-title="${book.title}"
-                            data-bs-toggle="tooltip" 
                             title="Delete Book">
                         <i class="fas fa-trash"></i>
                     </button>
+                    ` : ''}
                 </div>
-                ` : ''}
-                <div class="card-body d-flex flex-column">
-                    <div class="mb-2">
-                        <div class="d-flex align-items-start">
-                            <div class="book-icon me-3">
-                                <i class="fas fa-book text-primary"></i>
-                            </div>
-                            <div>
-                                <div class="fw-bold text-dark mb-1 book-title">${book.title}</div>
-                                <div class="text-muted small mb-1 book-meta">by ${book.author}</div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <span class="badge bg-light text-dark">${book.book_id}</span>
-                                    ${isbnBadge}
-                                </div>
-                            </div>
+                
+                <div class="card-body d-flex flex-column" style="padding: 1.5rem;">
+                    <div class="text-center mb-3">
+                        <div class="d-inline-flex align-items-center justify-content-center" 
+                             style="width: 90px; height: 90px; background: linear-gradient(135deg, rgba(79, 176, 209, 0.1) 0%, rgba(79, 176, 209, 0.05) 100%); border-radius: 16px;">
+                            <i class="fas fa-book-open" style="font-size: 2.5rem; color: #4FB0D1;"></i>
                         </div>
                     </div>
+                    
+                    <div class="mb-2">
+                        <h6 class="fw-bold text-center mb-0 book-title" style="color: #1f2937; line-height: 1.4; font-size: 0.95rem; min-height: 2.6rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                            ${book.title}
+                        </h6>
+                    </div>
+                    
+                    <div class="mb-3" style="font-size: 0.8rem;">
+                        <table class="table table-sm mb-0" style="font-size: 0.8rem;">
+                            <tbody>
+                                <tr style="border: none;">
+                                    <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                        <i class="fas fa-user-edit me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Author
+                                    </td>
+                                    <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                        ${book.author}
+                                    </td>
+                                </tr>
+                                ${book.edition ? `
+                                <tr style="border: none;">
+                                    <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                        <i class="fas fa-book-open me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Edition
+                                    </td>
+                                    <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                        ${book.edition}
+                                    </td>
+                                </tr>` : ''}
+                                ${book.volume ? `
+                                <tr style="border: none;">
+                                    <td class="text-muted ps-0" style="width: 35%; padding: 0.25rem 0; border: none;">
+                                        <i class="fas fa-book me-1" style="color: #4FB0D1; font-size: 0.7rem;"></i>Volume
+                                    </td>
+                                    <td class="fw-medium ps-0" style="padding: 0.25rem 0; border: none; color: #374151;">
+                                        ${book.volume}
+                                    </td>
+                                </tr>` : ''}
+                                ${dateReceivedHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                    
                     <div class="mt-auto">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="badge bg-info bg-opacity-10 text-info border border-info">${categoryName}</span>
-                            <div class="d-flex align-items-center">
-                                <div class="availability-indicator me-2 ${availabilityDot}"></div>
-                                <small class="text-muted">${available}/${total} Available</small>
-                            </div>
+                        <div class="d-flex justify-content-center flex-wrap gap-2 mb-3">
+                            <span class="badge" style="background: #4FB0D1; color: white; font-weight: 500; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px;">
+                                <i class="fas fa-barcode me-1"></i>${book.book_id}
+                            </span>
+                            ${book.call_number ? `
+                            <span class="badge" style="background: #f3f4f6; color: #6b7280; font-weight: 500; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px;">
+                                <i class="fas fa-bookmark me-1"></i>${book.call_number}
+                            </span>` : ''}
                         </div>
-                        <div class="availability-bar" data-pct="${pct}" aria-hidden="true">
-                            <div class="availability-fill"></div>
+                        
+                        <div class="d-flex justify-content-between align-items-center pt-3" style="border-top: 1px solid #e5e7eb;">
+                            <span class="badge" style="background: rgba(79, 176, 209, 0.1); color: #0891b2; font-size: 0.7rem; padding: 0.4rem 0.7rem; border-radius: 6px; font-weight: 600;">
+                                ${categoryName}
+                            </span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span style="width: 8px; height: 8px; border-radius: 50%; background: ${isAvailable ? '#10b981' : '#ef4444'}; box-shadow: 0 0 0 2px ${isAvailable ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'};"></span>
+                                <small class="fw-semibold" style="font-size: 0.75rem; color: #374151;">
+                                    ${available}<span class="text-muted">/${total}</span>
+                                </small>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -766,13 +1321,29 @@ function initBooksPage() {
     document.querySelectorAll('.view-book').forEach(function(btn) {
         btn.addEventListener('click', function() {
             document.getElementById('view_book_id').textContent = this.dataset.bookId;
-            document.getElementById('view_isbn').textContent = this.dataset.bookIsbn || 'N/A';
+            document.getElementById('view_call_number').textContent = this.dataset.bookCallNumber || 'N/A';
             document.getElementById('view_title').textContent = this.dataset.bookTitle;
             document.getElementById('view_author').textContent = this.dataset.bookAuthor;
             document.getElementById('view_category').textContent = this.dataset.bookCategoryName || '';
+            document.getElementById('view_edition').textContent = this.dataset.bookEdition || 'N/A';
+            document.getElementById('view_volume').textContent = this.dataset.bookVolume || 'N/A';
+            document.getElementById('view_pages').textContent = this.dataset.bookPages || 'N/A';
+            document.getElementById('view_price').textContent = this.dataset.bookPrice ? `₱${parseFloat(this.dataset.bookPrice).toFixed(2)}` : 'N/A';
+            document.getElementById('view_published_year').textContent = this.dataset.bookPublishedYear || 'N/A';
+            document.getElementById('view_copyright_year').textContent = this.dataset.bookCopyrightYear || 'N/A';
             document.getElementById('view_quantity').textContent = this.dataset.bookQuantity;
             document.getElementById('view_available').textContent = this.dataset.bookAvailable;
             document.getElementById('view_borrowed').textContent = this.dataset.bookBorrowed;
+            
+            // Format date_received nicely
+            const dateReceived = this.dataset.bookDateReceived;
+            if (dateReceived) {
+                const dateObj = new Date(dateReceived);
+                const formatted = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                document.getElementById('view_date_received').textContent = formatted;
+            } else {
+                document.getElementById('view_date_received').textContent = 'N/A';
+            }
             
             new bootstrap.Modal(document.getElementById('viewBookModal')).show();
         });
@@ -782,11 +1353,18 @@ function initBooksPage() {
     document.querySelectorAll('.edit-book').forEach(function(btn) {
         btn.addEventListener('click', function() {
             document.getElementById('edit_book_id').value = this.dataset.bookId;
-            document.getElementById('edit_isbn').value = this.dataset.bookIsbn;
+            document.getElementById('edit_call_number').value = this.dataset.bookCallNumber || '';
             document.getElementById('edit_title').value = this.dataset.bookTitle;
             document.getElementById('edit_author').value = this.dataset.bookAuthor;
+            document.getElementById('edit_edition').value = this.dataset.bookEdition || '';
+            document.getElementById('edit_volume').value = this.dataset.bookVolume || '';
+            document.getElementById('edit_pages').value = this.dataset.bookPages || '';
+            document.getElementById('edit_price').value = this.dataset.bookPrice || '';
+            document.getElementById('edit_published_year').value = this.dataset.bookPublishedYear || '';
+            document.getElementById('edit_copyright_year').value = this.dataset.bookCopyrightYear || '';
             document.getElementById('edit_category_name').value = (this.dataset.bookCategoryName || '');
             document.getElementById('edit_quantity').value = this.dataset.bookQuantity;
+            document.getElementById('edit_date_received').value = this.dataset.bookDateReceived || '';
             
             document.getElementById('editBookForm').action = `/books/edit/${this.dataset.bookId}`;
             new bootstrap.Modal(document.getElementById('editBookModal')).show();
@@ -798,50 +1376,56 @@ function initBooksPage() {
         const viewBtn = newCol.querySelector('.view-book');
         if (viewBtn) viewBtn.addEventListener('click', function() {
             document.getElementById('view_book_id').textContent = this.dataset.bookId;
-            document.getElementById('view_isbn').textContent = this.dataset.bookIsbn || 'N/A';
+            document.getElementById('view_call_number').textContent = this.dataset.bookCallNumber || 'N/A';
             document.getElementById('view_title').textContent = this.dataset.bookTitle;
             document.getElementById('view_author').textContent = this.dataset.bookAuthor;
             document.getElementById('view_category').textContent = this.dataset.bookCategoryName || '';
+            document.getElementById('view_edition').textContent = this.dataset.bookEdition || 'N/A';
+            document.getElementById('view_volume').textContent = this.dataset.bookVolume || 'N/A';
+            document.getElementById('view_pages').textContent = this.dataset.bookPages || 'N/A';
+            document.getElementById('view_price').textContent = this.dataset.bookPrice ? `₱${parseFloat(this.dataset.bookPrice).toFixed(2)}` : 'N/A';
+            document.getElementById('view_published_year').textContent = this.dataset.bookPublishedYear || 'N/A';
+            document.getElementById('view_copyright_year').textContent = this.dataset.bookCopyrightYear || 'N/A';
             document.getElementById('view_quantity').textContent = this.dataset.bookQuantity;
             document.getElementById('view_available').textContent = this.dataset.bookAvailable;
             document.getElementById('view_borrowed').textContent = this.dataset.bookBorrowed;
+            
+            // Format date_received nicely
+            const dateReceived = this.dataset.bookDateReceived;
+            if (dateReceived) {
+                const dateObj = new Date(dateReceived);
+                const formatted = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                document.getElementById('view_date_received').textContent = formatted;
+            } else {
+                document.getElementById('view_date_received').textContent = 'N/A';
+            }
+            
             new bootstrap.Modal(document.getElementById('viewBookModal')).show();
         });
         const editBtn = newCol.querySelector('.edit-book');
         if (editBtn) editBtn.addEventListener('click', function() {
             document.getElementById('edit_book_id').value = this.dataset.bookId;
-            document.getElementById('edit_isbn').value = this.dataset.bookIsbn || '';
+            document.getElementById('edit_call_number').value = this.dataset.bookCallNumber || '';
             document.getElementById('edit_title').value = this.dataset.bookTitle;
             document.getElementById('edit_author').value = this.dataset.bookAuthor;
+            document.getElementById('edit_edition').value = this.dataset.bookEdition || '';
+            document.getElementById('edit_volume').value = this.dataset.bookVolume || '';
+            document.getElementById('edit_pages').value = this.dataset.bookPages || '';
+            document.getElementById('edit_price').value = this.dataset.bookPrice || '';
+            document.getElementById('edit_published_year').value = this.dataset.bookPublishedYear || '';
+            document.getElementById('edit_copyright_year').value = this.dataset.bookCopyrightYear || '';
             document.getElementById('edit_category_name').value = (this.dataset.bookCategoryName || '');
             document.getElementById('edit_quantity').value = this.dataset.bookQuantity;
+            document.getElementById('edit_date_received').value = this.dataset.bookDateReceived || '';
             document.getElementById('editBookForm').action = `/books/edit/${this.dataset.bookId}`;
             new bootstrap.Modal(document.getElementById('editBookModal')).show();
         });
         const deleteBtn = newCol.querySelector('.delete-book');
         if (deleteBtn) deleteBtn.addEventListener('click', function() {
-            const bookId = this.dataset.bookId;
+            deleteBookId = this.dataset.bookId;
             const bookTitle = this.dataset.bookTitle;
-            const col = document.getElementById('book_col_' + bookId);
-            if (confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis action cannot be undone.`)) {
-                fetch(`/books/delete/${bookId}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
-                    },
-                    credentials: 'same-origin'
-                })
-                .then(r => r.json())
-                .then(d => {
-                    if (d && d.success && col) {
-                        col.style.transition = 'opacity 0.25s ease';
-                        col.style.opacity = '0';
-                        setTimeout(() => col.remove(), 250);
-                    }
-                });
-            }
+            document.getElementById('deleteBookTitle').textContent = bookTitle;
+            new bootstrap.Modal(document.getElementById('deleteBookModal')).show();
         });
         // Activate tooltips inside this card
         newCol.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
@@ -861,15 +1445,25 @@ function initBooksPage() {
         e.preventDefault();
         const form = e.currentTarget;
         console.info('[BOOKS] Add submit fired');
-    const submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) submitBtn.disabled = true;
+        const submitBtn = document.getElementById('addBookSubmit');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Adding...';
+        }
         const formData = new FormData();
         formData.append('book_id', document.getElementById('add_book_id').value);
-        formData.append('isbn', document.getElementById('add_isbn').value);
+        formData.append('call_number', document.getElementById('add_call_number').value);
         formData.append('title', document.getElementById('add_title').value);
         formData.append('author', document.getElementById('add_author').value);
+        formData.append('edition', document.getElementById('add_edition').value);
+        formData.append('volume', document.getElementById('add_volume').value);
+        formData.append('pages', document.getElementById('add_pages').value);
+        formData.append('price', document.getElementById('add_price').value);
+        formData.append('published_year', document.getElementById('add_published_year').value);
+        formData.append('copyright_year', document.getElementById('add_copyright_year').value);
         formData.append('category_name', document.getElementById('add_category_name').value);
         formData.append('quantity', document.getElementById('add_quantity').value);
+        formData.append('date_received', document.getElementById('add_date_received').value);
 
         fetch(form.action, {
             method: 'POST',
@@ -903,16 +1497,31 @@ function initBooksPage() {
             if (data.success) {
                 const grid = document.getElementById('booksGrid');
                 if (grid) {
-                    const temp = document.createElement('div');
-                    temp.innerHTML = renderBookCard(data.book).trim();
-                    const newCol = temp.firstElementChild;
-                    grid.prepend(newCol);
-                    bindCardHandlers(newCol);
-                    initAvailabilityBars(newCol);
-                    updateHeaderCounter();
+                    // Check if book already exists in DOM
+                    const existing = grid.querySelector(`[data-book-id="${data.book.book_id}"]`);
+                    if (existing) {
+                        console.log('[BOOKS] Book already exists, skipping add');
+                    } else {
+                        // Mark this book as recently added by us to prevent socket duplicate
+                        myRecentBookIds.add(data.book.book_id);
+                        setTimeout(() => myRecentBookIds.delete(data.book.book_id), 3000);
+                        
+                        const temp = document.createElement('div');
+                        temp.innerHTML = renderBookCard(data.book).trim();
+                        const newCol = temp.firstElementChild;
+                        grid.prepend(newCol);
+                        bindCardHandlers(newCol);
+                        initAvailabilityBars(newCol);
+                        updateHeaderCounter();
+                    }
                 }
                 form.reset();
                 safeHideModal('addBookModal');
+                
+                // Show success modal
+                document.getElementById('successTitle').textContent = 'Book Added!';
+                document.getElementById('successMessage').textContent = data.message || 'Book has been added successfully.';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
             } else {
                 console.warn('[BOOKS] Add error:', data.message);
                 const err = document.getElementById('addBookError');
@@ -933,7 +1542,10 @@ function initBooksPage() {
             }
         })
         .finally(() => {
-            if (submitBtn) submitBtn.disabled = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Add Book';
+            }
         });
     }
 
@@ -975,11 +1587,18 @@ function initBooksPage() {
         const submitBtn = form.querySelector('button[type="submit"]');
         if (submitBtn) submitBtn.disabled = true;
         const formData = new FormData();
+        formData.append('call_number', document.getElementById('edit_call_number').value);
         formData.append('title', document.getElementById('edit_title').value);
         formData.append('author', document.getElementById('edit_author').value);
-        formData.append('isbn', document.getElementById('edit_isbn').value);
+        formData.append('edition', document.getElementById('edit_edition').value);
+        formData.append('volume', document.getElementById('edit_volume').value);
+        formData.append('pages', document.getElementById('edit_pages').value);
+        formData.append('price', document.getElementById('edit_price').value);
+        formData.append('published_year', document.getElementById('edit_published_year').value);
+        formData.append('copyright_year', document.getElementById('edit_copyright_year').value);
         formData.append('category_name', document.getElementById('edit_category_name').value);
         formData.append('quantity', document.getElementById('edit_quantity').value);
+        formData.append('date_received', document.getElementById('edit_date_received').value);
 
         fetch(form.action, {
             method: 'POST',
@@ -1019,6 +1638,11 @@ function initBooksPage() {
                     updateHeaderCounter();
                 }
                 safeHideModal('editBookModal');
+                
+                // Show success modal
+                document.getElementById('successTitle').textContent = 'Book Updated!';
+                document.getElementById('successMessage').textContent = data.message || 'Book has been updated successfully.';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
             } else {
                 alert('Error: ' + data.message);
             }
@@ -1044,109 +1668,420 @@ function initBooksPage() {
     }
 
     // Handle Delete Book (Realtime, no page reload)
+    let deleteBookId = null;
     document.querySelectorAll('.delete-book').forEach(function(btn) {
         btn.addEventListener('click', function() {
-            const bookId = this.dataset.bookId;
+            deleteBookId = this.dataset.bookId;
             const bookTitle = this.dataset.bookTitle;
-            const col = document.getElementById('book_col_' + bookId);
-            
-            if (confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis action cannot be undone.`)) {
-                fetch(`/books/delete/${bookId}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
-                    },
-                    credentials: 'same-origin'
-                })
-                .then(response => {
-                    if (response.redirected) {
-                        window.location.href = response.url;
-                        return null;
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    if (!data) return;
-                    if (data.success) {
-                        if (col) {
-                            col.style.transition = 'opacity 0.25s ease';
-                            col.style.opacity = '0';
-                            setTimeout(() => col.remove(), 250);
-                        }
-                        // Update count text
-                        updateHeaderCounter();
-                    } else {
-                        alert('Error: ' + data.message);
-                    }
-                })
-                .catch(error => {
-                    alert('An error occurred while deleting the book.');
-                });
-            }
+            document.getElementById('deleteBookTitle').textContent = bookTitle;
+            new bootstrap.Modal(document.getElementById('deleteBookModal')).show();
         });
     });
-
-    // Category management is now inline via text inputs with datalist (no modal needed)
-
-    // Auto-submit form on filter change
-    document.querySelectorAll('select[name="category"], select[name="availability"]').forEach(function(select) {
-        select.addEventListener('change', function() {
-            this.closest('form').submit();
+    
+    // Confirm delete button
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!deleteBookId) return;
+        
+        const confirmBtn = this;
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Deleting...';
+        
+        const col = document.getElementById('book_col_' + deleteBookId);
+        
+        fetch(`/books/delete/${deleteBookId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin'
+        })
+        .then(response => {
+            if (response.redirected) {
+                window.location.href = response.url;
+                return null;
+            }
+            return response.json();
+        })
+        .then(data => {
+            bootstrap.Modal.getInstance(document.getElementById('deleteBookModal')).hide();
+            
+            if (!data) return;
+            if (data.success) {
+                if (col) {
+                    col.style.transition = 'opacity 0.25s ease';
+                    col.style.opacity = '0';
+                    setTimeout(() => col.remove(), 250);
+                }
+                updateHeaderCounter();
+                
+                // Show success modal
+                document.getElementById('successTitle').textContent = 'Book Deleted!';
+                document.getElementById('successMessage').textContent = 'Book has been removed successfully.';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
+            } else {
+                alert('Error: ' + data.message);
+            }
+        })
+        .catch(error => {
+            bootstrap.Modal.getInstance(document.getElementById('deleteBookModal')).hide();
+            alert('An error occurred while deleting the book.');
+        })
+        .finally(() => {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = '<i class="fas fa-trash me-2"></i>Yes, Delete';
+            deleteBookId = null;
         });
     });
 
     // Initialize availability bars for server-rendered cards
     initAvailabilityBars(document);
 
-    // Live Search: debounce input and fetch updated grid
-    const searchInput = document.getElementById('search');
-    const categorySelect = document.getElementById('category');
-    const availabilitySelect = document.getElementById('availability');
-    let liveTimer = null;
-    function triggerLiveSearch() {
-        const params = new URLSearchParams(window.location.search);
-        params.set('search', searchInput ? (searchInput.value || '') : '');
-        if (categorySelect) {
-            const v = categorySelect.value;
-            if (v) params.set('category', v); else params.delete('category');
+    // Filter functionality with AJAX (no reload)
+    const categoryFilter = document.getElementById('categoryFilter');
+    const availabilityFilter = document.getElementById('availabilityFilter');
+    const authorFilter = document.getElementById('authorFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    const filterForm = document.getElementById('filterForm');
+    const searchInput = document.getElementById('searchInput');
+    const yearInputs = filterForm.querySelectorAll('input[name="year_from"], input[name="year_to"]');
+    
+    // Function to apply filters via AJAX
+    function applyFilters() {
+        const formData = new FormData(filterForm);
+        const params = new URLSearchParams(formData);
+        const url = `${filterForm.action}?${params.toString()}`;
+        
+        // Show loading state
+        if (booksGridContainer) {
+            booksGridContainer.style.opacity = '0.6';
+            booksGridContainer.style.transition = 'opacity 0.2s ease';
         }
-        if (availabilitySelect) {
-            const v = availabilitySelect.value;
-            if (v) params.set('availability', v); else params.delete('availability');
-        }
-        params.delete('page');
-        const url = `${window.location.pathname}?${params.toString()}`;
-        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-            .then(r => r.text())
-            .then(html => {
-                // Parse and extract the new grid and header counter
-                const dom = new DOMParser().parseFromString(html, 'text/html');
-                const newGrid = dom.querySelector('#booksGrid');
-                const newHeaderSmall = dom.querySelector('.card-header small');
-                const grid = document.getElementById('booksGrid');
-                if (newGrid && grid) {
-                    grid.replaceWith(newGrid);
-                    // Rebind handlers for cards
-                    newGrid.querySelectorAll('.col').forEach(col => bindCardHandlers(col));
-                    // Re-init availability bars
-                    initAvailabilityBars(newGrid);
-                }
-                if (newHeaderSmall) {
-                    const headerSmall = document.querySelector('.card-header small');
-                    if (headerSmall) headerSmall.textContent = newHeaderSmall.textContent;
-                }
-            })
-            .catch(() => {});
+        
+        // Update URL
+        window.history.pushState({}, '', url);
+        
+        // Fetch results
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            
+            // Update books grid
+            const newGrid = doc.getElementById('booksGrid');
+            if (newGrid && booksGridContainer) {
+                booksGridContainer.innerHTML = newGrid.innerHTML;
+            }
+            
+            // Update pagination
+            const oldPagination = document.querySelector('.pagination');
+            const newPagination = doc.querySelector('.pagination');
+            if (oldPagination && newPagination) {
+                oldPagination.parentElement.innerHTML = newPagination.parentElement.innerHTML;
+            }
+            
+            // Update book count
+            const newCount = doc.querySelector('.card-header small');
+            const oldCount = document.querySelector('.card-header small');
+            if (newCount && oldCount) {
+                oldCount.textContent = newCount.textContent;
+            }
+            
+            // Update active filters display
+            const newFilters = doc.querySelector('.mt-3.pt-3.border-top');
+            const oldFilters = document.querySelector('.mt-3.pt-3.border-top');
+            if (newFilters && oldFilters) {
+                oldFilters.outerHTML = newFilters.outerHTML;
+            } else if (newFilters && !oldFilters) {
+                // Add filters display if it doesn't exist
+                filterForm.parentElement.appendChild(newFilters);
+            } else if (!newFilters && oldFilters) {
+                // Remove filters display if no filters active
+                oldFilters.remove();
+            }
+            
+            // Restore opacity
+            if (booksGridContainer) {
+                booksGridContainer.style.opacity = '1';
+            }
+            
+            // Reinitialize handlers
+            initAvailabilityBars(document);
+            reinitializeBookHandlers();
+        })
+        .catch(error => {
+            console.error('Filter error:', error);
+            if (booksGridContainer) {
+                booksGridContainer.style.opacity = '1';
+            }
+        });
     }
-    function debounce(fn, ms) {
-        return function() {
-            clearTimeout(liveTimer); liveTimer = setTimeout(fn, ms);
-        }
+    
+    // Prevent form submission and use AJAX instead
+    if (filterForm) {
+        filterForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            applyFilters();
+        });
     }
+    
+    // Auto-apply on dropdown change
+    if (categoryFilter) {
+        categoryFilter.addEventListener('change', applyFilters);
+    }
+    
+    if (availabilityFilter) {
+        availabilityFilter.addEventListener('change', applyFilters);
+    }
+    
+    if (authorFilter) {
+        authorFilter.addEventListener('change', applyFilters);
+    }
+    
+    if (sortFilter) {
+        sortFilter.addEventListener('change', applyFilters);
+    }
+    
+    // Submit form on Enter key in search input or year inputs
     if (searchInput) {
-        searchInput.addEventListener('input', debounce(triggerLiveSearch, 250));
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyFilters();
+            }
+        });
+        
+        // Clear search on Escape key
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                this.value = '';
+                this.blur();
+            }
+        });
+    }
+    
+    // Submit on Enter for year inputs
+    yearInputs.forEach(input => {
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyFilters();
+            }
+        });
+    });
+    
+    // === REINITIALIZE BOOK HANDLERS (reusable function) ===
+    function reinitializeBookHandlers() {
+        // View buttons
+        document.querySelectorAll('.view-book').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                document.getElementById('view_book_id').textContent = this.dataset.bookId;
+                document.getElementById('view_call_number').textContent = this.dataset.bookCallNumber || 'N/A';
+                document.getElementById('view_title').textContent = this.dataset.bookTitle;
+                document.getElementById('view_author').textContent = this.dataset.bookAuthor;
+                document.getElementById('view_category').textContent = this.dataset.bookCategoryName || '';
+                document.getElementById('view_edition').textContent = this.dataset.bookEdition || 'N/A';
+                document.getElementById('view_volume').textContent = this.dataset.bookVolume || 'N/A';
+                document.getElementById('view_pages').textContent = this.dataset.bookPages || 'N/A';
+                document.getElementById('view_price').textContent = this.dataset.bookPrice ? `₱${parseFloat(this.dataset.bookPrice).toFixed(2)}` : 'N/A';
+                document.getElementById('view_published_year').textContent = this.dataset.bookPublishedYear || 'N/A';
+                document.getElementById('view_copyright_year').textContent = this.dataset.bookCopyrightYear || 'N/A';
+                document.getElementById('view_quantity').textContent = this.dataset.bookQuantity;
+                document.getElementById('view_available').textContent = this.dataset.bookAvailable;
+                document.getElementById('view_borrowed').textContent = this.dataset.bookBorrowed;
+                new bootstrap.Modal(document.getElementById('viewBookModal')).show();
+            });
+        });
+        
+        // Edit buttons
+        document.querySelectorAll('.edit-book').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                document.getElementById('edit_book_id').value = this.dataset.bookId;
+                document.getElementById('edit_call_number').value = this.dataset.bookCallNumber || '';
+                document.getElementById('edit_title').value = this.dataset.bookTitle;
+                document.getElementById('edit_author').value = this.dataset.bookAuthor;
+                document.getElementById('edit_edition').value = this.dataset.bookEdition || '';
+                document.getElementById('edit_volume').value = this.dataset.bookVolume || '';
+                document.getElementById('edit_pages').value = this.dataset.bookPages || '';
+                document.getElementById('edit_price').value = this.dataset.bookPrice || '';
+                document.getElementById('edit_published_year').value = this.dataset.bookPublishedYear || '';
+                document.getElementById('edit_copyright_year').value = this.dataset.bookCopyrightYear || '';
+                document.getElementById('edit_category_name').value = (this.dataset.bookCategoryName || '');
+                document.getElementById('edit_quantity').value = this.dataset.bookQuantity;
+                document.getElementById('editBookForm').action = `/books/edit/${this.dataset.bookId}`;
+                new bootstrap.Modal(document.getElementById('editBookModal')).show();
+            });
+        });
+        
+        // Delete buttons
+        document.querySelectorAll('.delete-book').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                deleteBookId = this.dataset.bookId;
+                const bookTitle = this.dataset.bookTitle;
+                document.getElementById('deleteBookTitle').textContent = bookTitle;
+                new bootstrap.Modal(document.getElementById('deleteBookModal')).show();
+            });
+        });
+    }
+    
+    // === LIVE SEARCH FUNCTIONALITY (searches all pages via server) ===
+    const liveSearchInput = document.getElementById('liveSearchInput');
+    const clearLiveSearch = document.getElementById('clearLiveSearch');
+    const booksGridContainer = document.getElementById('booksGrid');
+    const searchResultCount = document.getElementById('searchResultCount');
+    let searchTimeout;
+    
+    // Add CSS animation for loading state
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes shimmer {
+            0% { background-position: -100% 0; }
+            100% { background-position: 200% 0; }
+        }
+        #liveSearchInput {
+            transition: all 0.3s ease;
+        }
+        .searching-state {
+            background: linear-gradient(90deg, #fff 0%, #f0f9ff 50%, #fff 100%) !important;
+            background-size: 200% 100% !important;
+            animation: shimmer 1.5s infinite !important;
+        }
+    `;
+    document.head.appendChild(style);
+    
+    // Perform AJAX search
+    function performSearch(searchValue) {
+        // Add searching state
+        liveSearchInput.classList.add('searching-state');
+        if (booksGridContainer) {
+            booksGridContainer.style.opacity = '0.6';
+            booksGridContainer.style.transition = 'opacity 0.2s ease';
+        }
+        
+        // Build URL with search parameter
+        const url = new URL(window.location.href);
+        if (searchValue) {
+            url.searchParams.set('search', searchValue);
+        } else {
+            url.searchParams.delete('search');
+        }
+        url.searchParams.set('page', '1'); // Reset to first page
+        
+        // Update browser URL without reload
+        window.history.pushState({}, '', url);
+        
+        // Fetch new results
+        fetch(url.toString(), {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            // Parse the response
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            
+            // Update the books grid
+            const newGrid = doc.getElementById('booksGrid');
+            if (newGrid && booksGridContainer) {
+                booksGridContainer.innerHTML = newGrid.innerHTML;
+            }
+            
+            // Update pagination if exists
+            const oldPagination = document.querySelector('.pagination');
+            const newPagination = doc.querySelector('.pagination');
+            if (oldPagination && newPagination) {
+                oldPagination.parentElement.innerHTML = newPagination.parentElement.innerHTML;
+            }
+            
+            // Update book count
+            const newCount = doc.querySelector('.card-header small');
+            const oldCount = document.querySelector('.card-header small');
+            if (newCount && oldCount) {
+                oldCount.textContent = newCount.textContent;
+            }
+            
+            // Remove searching state
+            liveSearchInput.classList.remove('searching-state');
+            if (booksGridContainer) {
+                booksGridContainer.style.opacity = '1';
+            }
+            
+            // Reinitialize book cards functionality
+            initAvailabilityBars(document);
+            reinitializeBookHandlers();
+        })
+        .catch(error => {
+            console.error('Search error:', error);
+            liveSearchInput.classList.remove('searching-state');
+            if (booksGridContainer) {
+                booksGridContainer.style.opacity = '1';
+            }
+        });
+    }
+    
+    // Auto-submit search after typing stops (debounced)
+    if (liveSearchInput) {
+        liveSearchInput.addEventListener('input', function() {
+            const searchValue = this.value.trim();
+            
+            // Show/hide clear button with smooth transition
+            if (searchValue) {
+                clearLiveSearch.style.display = 'block';
+                clearLiveSearch.style.opacity = '0';
+                setTimeout(() => { clearLiveSearch.style.opacity = '1'; }, 10);
+                clearLiveSearch.style.transition = 'opacity 0.2s ease';
+                searchResultCount.textContent = 'Searching...';
+            } else {
+                clearLiveSearch.style.opacity = '0';
+                setTimeout(() => { clearLiveSearch.style.display = 'none'; }, 200);
+                searchResultCount.textContent = 'Type to search across all pages';
+            }
+            
+            // Debounce: wait 300ms after user stops typing
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function() {
+                performSearch(searchValue);
+            }, 300);
+        });
+        
+        // Instant search on Enter
+        liveSearchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(searchTimeout);
+                performSearch(this.value.trim());
+            }
+        });
+        
+        // Clear on Escape
+        liveSearchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                this.value = '';
+                clearLiveSearch.style.opacity = '0';
+                setTimeout(() => { clearLiveSearch.style.display = 'none'; }, 200);
+                searchResultCount.textContent = 'Type to search across all pages';
+                performSearch('');
+            }
+        });
+    }
+    
+    // Clear button
+    if (clearLiveSearch) {
+        clearLiveSearch.addEventListener('click', function() {
+            liveSearchInput.value = '';
+            clearLiveSearch.style.opacity = '0';
+            setTimeout(() => { clearLiveSearch.style.display = 'none'; }, 200);
+            performSearch('');
+            liveSearchInput.focus();
+        });
     }
 }
 

@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}Sanction Rules - LCMS{% endblock %}
+{% block page_title %}Sanction Rules{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-2 text-dark fw-bold">
+        <i class="fas fa-gavel me-2" style="color: var(--primary-color);"></i>
+        Sanction Rules Management
+      </h1>
+      <p class="text-muted mb-0">Define rules that automatically apply to students based on their activity</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRuleModal">
+        <i class="fas fa-plus me-2"></i>Add Rule
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label">Filter by Condition Type</label>
+        <select name="type" class="form-select" onchange="this.form.submit()">
+          <option value="">All Types</option>
+          <option value="event_absence" {% if type_filter == 'event_absence' %}selected{% endif %}>Missed Events</option>
+          <option value="no_borrowing" {% if type_filter == 'no_borrowing' %}selected{% endif %}>No Borrowing</option>
+          <option value="zero_attendance" {% if type_filter == 'zero_attendance' %}selected{% endif %}>Zero Attendance</option>
+          <option value="overdue_books" {% if type_filter == 'overdue_books' %}selected{% endif %}>Overdue Books</option>
+          <option value="custom" {% if type_filter == 'custom' %}selected{% endif %}>Custom</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="fas fa-search me-2"></i>Filter
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Rules Table -->
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Rule Name</th>
+            <th>Condition</th>
+            <th>Threshold</th>
+            <th>Penalty</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rule in rules %}
+          <tr>
+            <td><strong>{{ rule.rule_name }}</strong></td>
+            <td><span class="badge bg-info">{{ rule.condition_display }}</span></td>
+            <td>{{ rule.threshold }}</td>
+            <td><strong>{{ rule.quantity }}</strong> {{ rule.unit }}(s)</td>
+            <td>{{ rule.description[:60] }}{% if rule.description|length > 60 %}...{% endif %}</td>
+            <td>
+              {% if rule.is_active %}
+              <span class="badge bg-success">Active</span>
+              {% else %}
+              <span class="badge bg-secondary">Inactive</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-primary btn-edit-rule"
+                  data-rule-id="{{ rule.rule_id }}"
+                  data-rule-name="{{ rule.rule_name|e }}"
+                  data-condition-type="{{ rule.condition_type|e }}"
+                  data-threshold="{{ rule.threshold }}"
+                  data-quantity="{{ rule.quantity }}"
+                  data-unit="{{ rule.unit|e }}"
+                  data-description="{{ rule.description|e }}"
+                        title="Edit">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-outline-secondary btn-toggle-rule" data-rule-id="{{ rule.rule_id }}" title="{% if rule.is_active %}Deactivate{% else %}Activate{% endif %}">
+                  <i class="fas fa-{% if rule.is_active %}ban{% else %}check{% endif %}"></i>
+                </button>
+                {% if current_user.is_admin() %}
+                <button class="btn btn-outline-danger btn-delete-rule" data-rule-id="{{ rule.rule_id }}" title="Delete">
+                  <i class="fas fa-trash"></i>
+                </button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">
+              <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
+              No sanction rules defined yet. Click "Add Rule" to create one.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Rule Modal -->
+<div class="modal fade" id="addRuleModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Add Sanction Rule</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="{{ url_for('sanctions.add_rule') }}" method="POST">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Rule Name <span class="text-danger">*</span></label>
+            <input type="text" name="rule_name" class="form-control" required placeholder="e.g., Event Absence Penalty">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Condition Type <span class="text-danger">*</span></label>
+            <select name="condition_type" class="form-select" required>
+              <option value="event_absence">Missed Events</option>
+              <option value="no_borrowing">No Borrowing Activity</option>
+              <option value="zero_attendance">Zero Attendance</option>
+              <option value="overdue_books">Overdue Books</option>
+              <option value="quiz_not_answered">No Quiz Attempts</option>
+              <option value="custom">Custom Condition</option>
+            </select>
+            <small class="form-text text-muted">Students matching this condition will receive the penalty</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Threshold</label>
+            <input type="number" name="threshold" class="form-control" min="0" value="1">
+            <small class="form-text text-muted">
+              <strong>Examples:</strong><br>
+              • Missed Events: 1 = 1 or more missed events<br>
+              • No Borrowing: 0 = zero books borrowed<br>
+              • Overdue Books: 1 = 1 or more overdue books
+            </small>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Penalty Quantity <span class="text-danger">*</span></label>
+              <input type="number" name="quantity" class="form-control" min="1" value="1" required>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Unit <span class="text-danger">*</span></label>
+              <input type="text" name="unit" class="form-control" required placeholder="e.g., rim, piece, hour, set" value="Rim bondpaper">
+              <small class="form-text text-muted">Examples: rim, piece, hour, set, page, etc.</small>
+            </div>
+          </div>
+          <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            <strong>Example:</strong> "1 missed event = 1 rim bond paper" - Students who miss 1 or more events will need to submit 1 rim of bond paper.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save me-2"></i>Add Rule
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Rule Modal -->
+<div class="modal fade" id="editRuleModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Sanction Rule</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="editRuleForm" method="POST" action="">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Rule Name</label>
+            <input type="text" name="rule_name" id="edit_rule_name" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Condition Type</label>
+            <select name="condition_type" id="edit_condition_type" class="form-select" required>
+              <option value="event_absence">Missed Events</option>
+              <option value="no_borrowing">No Borrowing Activity</option>
+              <option value="zero_attendance">Zero Attendance</option>
+              <option value="overdue_books">Overdue Books</option>
+              <option value="quiz_not_answered">No Quiz Attempts</option>
+              <option value="custom">Custom Condition</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Threshold</label>
+            <input type="number" name="threshold" id="edit_threshold" class="form-control" min="0">
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Penalty Quantity</label>
+              <input type="number" name="quantity" id="edit_quantity" class="form-control" min="1" required>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Unit</label>
+              <input type="text" name="unit" id="edit_unit" class="form-control" required placeholder="e.g., rim, piece, hour">
+              <small class="form-text text-muted">Examples: rim, piece, hour, set, page, etc.</small>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea name="description" id="edit_description" class="form-control" rows="3" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save me-2"></i>Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Handle add rule form submission - AJAX without page refresh (copied from students)
+  const addRuleModal = document.getElementById('addRuleModal');
+  const addForm = addRuleModal.querySelector('form');
+  const addSubmitBtn = addForm.querySelector('button[type="submit"]');
+  
+  addSubmitBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    
+    if (!addForm.checkValidity()) {
+      addForm.reportValidity();
+      return;
+    }
+    
+    // Get form data
+    const formData = new FormData(addForm);
+    
+    // Show loading state
+    addSubmitBtn.disabled = true;
+    addSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Adding...';
+    
+    // Submit via AJAX
+    fetch(addForm.action, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        // Close modal
+        bootstrap.Modal.getInstance(addRuleModal).hide();
+        
+        // Reset form
+        addForm.reset();
+        
+        // Reload the page to show the new rule
+        location.reload();
+      } else {
+        alert('Error: ' + data.message);
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      alert('An error occurred while adding the rule.');
+    })
+    .finally(() => {
+      // Reset button
+      addSubmitBtn.disabled = false;
+      addSubmitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Add Rule';
+    });
+  });
+  
+  // Handle edit rule form submission - AJAX without page refresh (copied from students)
+  const editRuleModal = document.getElementById('editRuleModal');
+  const editForm = document.getElementById('editRuleForm');
+  const editSubmitBtn = editForm.querySelector('button[type="submit"]');
+  
+  if (editSubmitBtn && editForm) {
+    editSubmitBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      
+      if (!editForm.checkValidity()) {
+        editForm.reportValidity();
+        return;
+      }
+      
+      // Get form data
+      const formData = new FormData(editForm);
+      
+      // Show loading state
+      editSubmitBtn.disabled = true;
+      editSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+      
+      // Submit via AJAX
+      fetch(editForm.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          // Close modal
+          bootstrap.Modal.getInstance(editRuleModal).hide();
+          
+          // Reload the page to show the updated rule
+          location.reload();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating the rule.');
+      })
+      .finally(() => {
+        // Reset button
+        editSubmitBtn.disabled = false;
+        editSubmitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Save Changes';
+      });
+    });
+  }
+
+  // Wire action buttons
+  document.querySelectorAll('.btn-edit-rule').forEach(button => {
+    button.addEventListener('click', () => {
+      const data = button.dataset;
+      editRule(
+        data.ruleId,
+        data.ruleName,
+        data.conditionType,
+        data.threshold,
+        data.quantity,
+        data.unit,
+        data.description
+      );
+    });
+  });
+
+  document.querySelectorAll('.btn-toggle-rule').forEach(button => {
+    button.addEventListener('click', () => toggleRule(button.dataset.ruleId));
+  });
+
+  document.querySelectorAll('.btn-delete-rule').forEach(button => {
+    button.addEventListener('click', () => deleteRule(button.dataset.ruleId));
+  });
+});
+
+// Edit rule
+function editRule(ruleId, name, conditionType, threshold, quantity, unit, description) {
+  document.getElementById('edit_rule_name').value = name;
+  document.getElementById('edit_condition_type').value = conditionType;
+  document.getElementById('edit_threshold').value = threshold;
+  document.getElementById('edit_quantity').value = quantity;
+  document.getElementById('edit_unit').value = unit;
+  document.getElementById('edit_description').value = description;
+  
+  // Set form action dynamically
+  const editForm = document.getElementById('editRuleForm');
+  editForm.action = '{{ url_for("sanctions.edit_rule", rule_id=0) }}'.replace('0', ruleId);
+  
+  const modal = new bootstrap.Modal(document.getElementById('editRuleModal'));
+  modal.show();
+}
+
+// Toggle rule - use form submission
+function toggleRule(ruleId) {
+  if (!confirm('Toggle this rule\'s active status?')) return;
+  
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '{{ url_for("sanctions.toggle_rule", rule_id=0) }}'.replace('0', ruleId);
+  document.body.appendChild(form);
+  form.submit();
+}
+
+// Delete rule - use form submission
+function deleteRule(ruleId) {
+  if (!confirm('Are you sure you want to delete this rule? This action cannot be undone.')) return;
+  
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '{{ url_for("sanctions.delete_rule", rule_id=0) }}'.replace('0', ruleId);
+  document.body.appendChild(form);
+  form.submit();
+}
+</script>
+{% endblock %}

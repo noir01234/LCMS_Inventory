@@ -1,0 +1,180 @@
+{% extends "inventory/base.html" %}
+
+{% block title %}Settings{% endblock %}
+{% block page_title %}Inventory Settings{% endblock %}
+{% block page_subtitle %}Configure semester and school year for inventory checks{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-body" style="padding: 32px;">
+                <h5 class="card-title mb-4" style="font-weight: 700; font-size: 20px; color: #1e293b; border-bottom: 2px solid #4FB0D1; padding-bottom: 12px;">
+                    <i class="fas fa-cog text-primary me-2"></i>
+                    System Settings
+                </h5>
+                
+                <!-- Current Settings Display -->
+                <div id="currentSettingsDisplay" class="alert alert-info mb-4" style="background: #e0f2fe; border-left: 4px solid #4FB0D1; border-radius: 8px;">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-info-circle me-3" style="font-size: 24px; color: #4FB0D1;"></i>
+                        <div>
+                            <strong style="color: #075985;">Current Settings:</strong>
+                            <div style="color: #0c4a6e; margin-top: 4px;">
+                                <span id="displaySemester" style="font-weight: 600;">{{ current_semester }}</span> - 
+                                <span id="displaySchoolYear" style="font-weight: 600;">{{ current_school_year }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Settings Form -->
+                <form id="settingsForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="semester" class="form-label" style="font-weight: 600; color: #334155;">
+                                <i class="fas fa-calendar-alt text-primary me-2"></i>Current Semester
+                            </label>
+                            <select class="form-select form-select-lg" id="semester" name="semester" required 
+                                    style="border: 2px solid #e2e8f0; border-radius: 8px;">
+                                <option value="1st Semester" {% if current_semester == '1st Semester' %}selected{% endif %}>1st Semester</option>
+                                <option value="2nd Semester" {% if current_semester == '2nd Semester' %}selected{% endif %}>2nd Semester</option>
+                                <option value="Summer" {% if current_semester == 'Summer' %}selected{% endif %}>Summer</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="school_year" class="form-label" style="font-weight: 600; color: #334155;">
+                                <i class="fas fa-graduation-cap text-primary me-2"></i>School Year
+                            </label>
+                            <input type="text" class="form-control form-control-lg" id="school_year" name="school_year" 
+                                   placeholder="e.g., 2024-2025" required pattern="\d{4}-\d{4}"
+                                   value="{{ current_school_year }}"
+                                   style="border: 2px solid #e2e8f0; border-radius: 8px;">
+                            <small class="text-muted">Format: YYYY-YYYY</small>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg w-100" id="saveBtn" 
+                                style="font-weight: 600; padding: 12px;">
+                            <i class="fas fa-save me-2"></i>Save Settings
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Success/Error Messages -->
+                <div id="messageContainer" class="mt-3"></div>
+            </div>
+        </div>
+        
+        <!-- Info Card -->
+        <div class="card mt-4" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+            <div class="card-body" style="padding: 20px;">
+                <h6 style="font-weight: 600; color: #475569; margin-bottom: 12px;">
+                    <i class="fas fa-lightbulb text-warning me-2"></i>About These Settings
+                </h6>
+                <p style="color: #64748b; margin: 0; font-size: 14px; line-height: 1.6;">
+                    These settings will be automatically used when recording inventory checks. 
+                    All inventory system users will see the updated values in real-time without refreshing their browsers.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('settingsForm');
+    const saveBtn = document.getElementById('saveBtn');
+    const messageContainer = document.getElementById('messageContainer');
+    
+    // Handle form submission
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const semester = document.getElementById('semester').value;
+        const school_year = document.getElementById('school_year').value;
+        
+        // Disable button
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+        
+        // Send AJAX request
+        fetch('{{ url_for("inventory.update_settings") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                semester: semester,
+                school_year: school_year
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Update display
+                document.getElementById('displaySemester').textContent = semester;
+                document.getElementById('displaySchoolYear').textContent = school_year;
+                
+                // Show success message
+                showMessage('success', data.message);
+            } else {
+                showMessage('danger', data.message);
+            }
+        })
+        .catch(error => {
+            showMessage('danger', 'An error occurred while saving settings');
+            console.error('Error:', error);
+        })
+        .finally(() => {
+            // Re-enable button
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fas fa-save me-2"></i>Save Settings';
+        });
+    });
+    
+    // Listen for real-time updates from other users
+    socket.on('inventory_settings_updated', function(data) {
+        // Update display
+        document.getElementById('displaySemester').textContent = data.semester;
+        document.getElementById('displaySchoolYear').textContent = data.school_year;
+        document.getElementById('semester').value = data.semester;
+        document.getElementById('school_year').value = data.school_year;
+        
+        // Show notification
+        showMessage('info', `Settings updated by ${data.updated_by}`, 5000);
+    });
+    
+    function showMessage(type, message, duration = 3000) {
+        const alertClass = type === 'success' ? 'alert-success' : 
+                          type === 'danger' ? 'alert-danger' : 
+                          'alert-info';
+        
+        const icon = type === 'success' ? 'fa-check-circle' : 
+                    type === 'danger' ? 'fa-exclamation-circle' : 
+                    'fa-info-circle';
+        
+        messageContainer.innerHTML = `
+            <div class="alert ${alertClass} alert-dismissible fade show" role="alert" style="border-radius: 8px;">
+                <i class="fas ${icon} me-2"></i>${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+        
+        // Auto dismiss
+        setTimeout(() => {
+            const alert = messageContainer.querySelector('.alert');
+            if (alert) {
+                alert.classList.remove('show');
+                setTimeout(() => {
+                    messageContainer.innerHTML = '';
+                }, 150);
+            }
+        }, duration);
+    }
+});
+</script>
+
+{% endblock %}

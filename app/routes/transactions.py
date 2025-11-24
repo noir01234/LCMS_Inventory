@@ -12,6 +12,7 @@ from app.socket_events import (
     broadcast_book_updated,
 )
 from datetime import datetime, timedelta
+from app.utils.semester_utils import get_current_semester, get_current_school_year
 
 transactions_bp = Blueprint('transactions', __name__)
 
@@ -31,11 +32,23 @@ def add_business_days(start_dt: datetime, days: int) -> datetime:
 @transactions_bp.route('/')
 @login_required
 def list_transactions():
+    """Main circulation desk interface"""
+    from app.utils_legacy import get_semester_choices, generate_school_year_choices
+    
     page = request.args.get('page', 1, type=int)
     status = request.args.get('status', '', type=str)
     search = request.args.get('search', '', type=str)
+    show_archived = request.args.get('show_archived', 'false', type=str) == 'true'
+    school_year = request.args.get('school_year', '', type=str)
+    semester = request.args.get('semester', '', type=str)
     
     query = Transaction.query
+    
+    # Filter by archive status
+    if show_archived:
+        query = query.filter_by(is_archived=True)
+    else:
+        query = query.filter_by(is_archived=False)
     
     if status == 'active':
         query = query.filter_by(return_date=None)
@@ -46,6 +59,14 @@ def list_transactions():
             Transaction.return_date.is_(None),
             Transaction.due_date < datetime.utcnow()
         )
+    
+    # Filter by school year
+    if school_year:
+        query = query.filter_by(school_year=school_year)
+    
+    # Filter by semester
+    if semester:
+        query = query.filter_by(semester=semester)
     
     if search:
         query = query.join(Student).join(Book).filter(
@@ -58,27 +79,152 @@ def list_transactions():
     transactions = query.order_by(Transaction.borrow_date.desc()).paginate(
         page=page, per_page=10, error_out=False
     )
+    
+    # Calculate stats for dashboard
+    active_count = Transaction.query.filter_by(return_date=None, is_archived=False).count()
+    overdue_count = Transaction.query.filter(
+        Transaction.return_date.is_(None),
+        Transaction.due_date < datetime.utcnow(),
+        Transaction.is_archived == False
+    ).count()
+    
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_count = Transaction.query.filter(
+        Transaction.return_date >= today_start
+    ).count()
+    
+    total_count = Transaction.query.filter_by(is_archived=False).count()
+    
+    # Get current school year and semester for defaults
+    current_semester = get_current_semester()
+    current_school_year = get_current_school_year()
+    
+    # Get staff_id for current user
+    current_staff_id = None
+    staff_list = Staff.query.all()
+    # Don't auto-match for admin users - they'll get System Administrator
+    # Only match if current_user is actually a Staff member
+    if not hasattr(current_user, 'role'):
+        # Regular staff user - match by name
+        for staff in staff_list:
+            if staff.name == current_user.name:
+                current_staff_id = staff.staff_id
+                break
 
-    # Provide staff/admin lists for the in-page Scan Borrow modal
-    staff_list = Staff.query.order_by(Staff.name.asc()).all()
-    admin_list = Admin.query.order_by(Admin.name.asc()).all()
-
-    return render_template('transactions/list.html', 
+    return render_template('transactions/list_redesign.html', 
                          transactions=transactions,
                          status=status,
                          search=search,
-                         staff_list=staff_list,
-                         admin_list=admin_list)
+                         show_archived=show_archived,
+                         school_year=school_year,
+                         semester=semester,
+                         active_count=active_count,
+                         overdue_count=overdue_count,
+                         today_count=today_count,
+                         total_count=total_count,
+                         school_year_choices=generate_school_year_choices(),
+                         semester_choices=get_semester_choices(),
+                         current_school_year=current_school_year,
+                         current_semester=current_semester,
+                         current_staff_id=current_staff_id)
+@login_required
+def list_transactions_redesign():
+    """Preview route for the redesigned circulation system"""
+    from app.utils_legacy import get_semester_choices, generate_school_year_choices
+    
+    page = request.args.get('page', 1, type=int)
+    status = request.args.get('status', '', type=str)
+    search = request.args.get('search', '', type=str)
+    show_archived = request.args.get('show_archived', 'false', type=str) == 'true'
+    school_year = request.args.get('school_year', '', type=str)
+    semester = request.args.get('semester', '', type=str)
+    
+    query = Transaction.query
+    
+    # Filter by archive status
+    if show_archived:
+        query = query.filter_by(is_archived=True)
+    else:
+        query = query.filter_by(is_archived=False)
+    
+    if status == 'active':
+        query = query.filter_by(return_date=None)
+    elif status == 'returned':
+        query = query.filter(Transaction.return_date.isnot(None))
+    elif status == 'overdue':
+        query = query.filter(
+            Transaction.return_date.is_(None),
+            Transaction.due_date < datetime.utcnow()
+        )
+    
+    # Filter by school year
+    if school_year:
+        query = query.filter_by(school_year=school_year)
+    
+    # Filter by semester
+    if semester:
+        query = query.filter_by(semester=semester)
+    
+    if search:
+        query = query.join(Student).join(Book).filter(
+            (Student.name.contains(search)) |
+            (Student.student_id.contains(search)) |
+            (Book.title.contains(search)) |
+            (Book.author.contains(search))
+        )
+    
+    transactions = query.order_by(Transaction.borrow_date.desc()).paginate(
+        page=page, per_page=10, error_out=False
+    )
+    
+    # Calculate stats for dashboard
+    active_count = Transaction.query.filter_by(return_date=None, is_archived=False).count()
+    overdue_count = Transaction.query.filter(
+        Transaction.return_date.is_(None),
+        Transaction.due_date < datetime.utcnow(),
+        Transaction.is_archived == False
+    ).count()
+    
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_count = Transaction.query.filter(
+        Transaction.return_date >= today_start
+    ).count()
+    
+    total_count = Transaction.query.filter_by(is_archived=False).count()
+    
+    # Get current school year and semester for defaults
+    current_semester = get_current_semester()
+    current_school_year = get_current_school_year()
+
+    return render_template('transactions/list_redesign.html', 
+                         transactions=transactions,
+                         status=status,
+                         search=search,
+                         show_archived=show_archived,
+                         school_year=school_year,
+                         semester=semester,
+                         active_count=active_count,
+                         overdue_count=overdue_count,
+                         today_count=today_count,
+                         total_count=total_count,
+                         school_year_choices=generate_school_year_choices(),
+                         semester_choices=get_semester_choices(),
+                         current_school_year=current_school_year,
+                         current_semester=current_semester)
 
 @transactions_bp.route('/borrow', methods=['GET', 'POST'])
 @login_required
 def borrow_book():
+    from app.utils_legacy import get_semester_choices, generate_school_year_choices
+    
     if request.method == 'POST':
         student_id = request.form.get('student_id')
         book_id = request.form.get('book_id')
         due_days = request.form.get('due_days', 14, type=int)
         notes = request.form.get('notes')
         staff_id_override = request.form.get('staff_id', type=int)
+        school_year = (request.form.get('school_year') or '').strip()
+        semester = (request.form.get('semester') or '').strip()
         
         # Validation
         if not all([student_id, book_id]):
@@ -144,12 +290,19 @@ def borrow_book():
                 return render_template('transactions/borrow.html')
             resolved_staff_id = fallback_staff.staff_id
 
+        # Get current school year and semester if not provided
+        if not school_year or not semester:
+            semester = get_current_semester()
+            school_year = get_current_school_year()
+        
         transaction = Transaction(
             student_id=student_id,
             book_id=book_id,
             staff_id=resolved_staff_id,
             due_date=due_date,
-            notes=notes
+            notes=notes,
+            school_year=school_year,
+            semester=semester
         )
         
         # Update book availability
@@ -175,7 +328,14 @@ def borrow_book():
                 return jsonify({'success': False, 'message': 'Error processing borrow transaction.'}), 500
             flash('Error processing borrow transaction. Please try again.', 'error')
     
-    return render_template('transactions/borrow.html')
+    # GET method - pass choices for form
+    current_semester = get_current_semester()
+    current_school_year = get_current_school_year()
+    return render_template('transactions/borrow.html',
+                         school_year_choices=generate_school_year_choices(),
+                         semester_choices=get_semester_choices(),
+                         current_school_year=current_school_year,
+                         current_semester=current_semester)
 
 
 @transactions_bp.route('/scan', methods=['GET', 'POST'])
@@ -183,28 +343,61 @@ def borrow_book():
 def scan_borrow():
     if request.method == 'POST':
         student_id = request.form.get('student_id')
-        book_ids_raw = request.form.get('book_ids', '')  # legacy: comma-separated IDs
-        book_isbns_raw = request.form.get('book_isbns', '')  # new: comma-separated ISBNs
+        book_ids_raw = request.form.get('book_ids', '')  # comma-separated book IDs
         due_days = request.form.get('due_days', 14, type=int)
         staff_id = request.form.get('staff_id', type=int)
         admin_id = request.form.get('admin_id', type=int)
         notes = request.form.get('notes') or ''
+        school_year = (request.form.get('school_year') or '').strip()
+        semester = (request.form.get('semester') or '').strip()
 
-        # Determine scan mode: prefer ISBNs if provided
-        book_isbns = [b.strip() for b in book_isbns_raw.replace('\n', ',').split(',') if b.strip()]
+        # Parse book IDs (accession numbers)
         book_ids = [b.strip() for b in book_ids_raw.replace('\n', ',').split(',') if b.strip()]
-        mode = 'isbn' if book_isbns else 'id'
 
-        if not student_id or (not book_isbns and not book_ids):
-            return jsonify({'success': False, 'message': 'Student ID and at least one Book (by ISBN) are required.'}), 400
+        if not student_id or not book_ids:
+            return jsonify({'success': False, 'message': 'Student ID and at least one Accession Number are required.'}), 400
 
         student = Student.query.get(student_id)
         if not student or not student.is_active:
             return jsonify({'success': False, 'message': 'Invalid or inactive student.'}), 400
 
-        staff = Staff.query.get(staff_id) if staff_id else None
+        # If no staff_id provided, try to get first staff or use a default
+        if not staff_id:
+            # Try to find any staff member
+            staff = Staff.query.first()
+            if staff:
+                staff_id = staff.staff_id
+            else:
+                # Create a default system staff if none exists
+                # First, need to create a dummy student record for the staff
+                dummy_student = Student.query.filter_by(student_id='ADMIN001').first()
+                if not dummy_student:
+                    dummy_student = Student(
+                        student_id='ADMIN001',
+                        name='System Administrator',
+                        course='N/A',
+                        email='admin@library.edu',
+                        is_active=True
+                    )
+                    db.session.add(dummy_student)
+                    db.session.flush()
+                
+                # Now create the staff record
+                default_staff = Staff.query.filter_by(name='System Administrator').first()
+                if not default_staff:
+                    default_staff = Staff(
+                        student_id='ADMIN001',
+                        name='System Administrator',
+                        position='Administrator',
+                        email='admin@library.edu'
+                    )
+                    db.session.add(default_staff)
+                    db.session.commit()
+                staff_id = default_staff.staff_id
+        
+        staff = Staff.query.get(staff_id)
         if not staff:
-            return jsonify({'success': False, 'message': 'Please select a staff in-charge.'}), 400
+            return jsonify({'success': False, 'message': 'Unable to find staff record.'}), 400
 
         # Append admin info to notes if provided
         if admin_id:
@@ -214,25 +407,28 @@ def scan_borrow():
 
         created = []
         errors = []
-        tokens = book_isbns if mode == 'isbn' else book_ids
-        for token in tokens:
-            if mode == 'isbn':
-                book = Book.query.filter_by(isbn=token).first()
-            else:
-                book = Book.query.get(token)
+        for accession_no in book_ids:
+            # Look up book by accession number (book_id is the accession number)
+            book = Book.query.get(accession_no)
+            
             if not book or not book.is_active:
-                errors.append({'book_' + ('isbn' if mode=='isbn' else 'id'): token, 'error': 'Invalid or inactive book'})
+                errors.append({'accession_no': accession_no, 'error': 'Invalid or inactive book'})
                 continue
             if not book.is_available:
-                errors.append({'book_' + ('isbn' if mode=='isbn' else 'id'): token, 'error': 'Book not available'})
+                errors.append({'accession_no': accession_no, 'error': 'Book not available'})
                 continue
             existing = Transaction.query.filter_by(student_id=student_id, book_id=book.book_id, return_date=None).first()
             if existing:
-                errors.append({'book_' + ('isbn' if mode=='isbn' else 'id'): token, 'error': 'Already borrowed by student'})
+                errors.append({'accession_no': accession_no, 'error': 'Already borrowed by student'})
                 continue
             # Create transaction for this book
-            due_date = add_business_days(datetime.utcnow(), due_days)
-            t = Transaction(student_id=student_id, book_id=book.book_id, staff_id=staff.staff_id, due_date=due_date, notes=notes)
+            due_date = add_business_days(datetime.now(), due_days)
+            # Get current school year and semester if not provided
+            sy = school_year or get_current_school_year()
+            sem = semester or get_current_semester()
+            # Store the actual logged-in user's name
+            processed_by_name = current_user.name if hasattr(current_user, 'name') else 'System Administrator'
+            t = Transaction(student_id=student_id, book_id=book.book_id, staff_id=staff.staff_id, due_date=due_date, notes=notes, school_year=sy, semester=sem, processed_by=processed_by_name)
             db.session.add(t)
             try:
                 book.borrow_book()
@@ -263,10 +459,18 @@ def scan_borrow():
             db.session.rollback()
             return jsonify({'success': False, 'message': 'Error saving transactions'}), 500
 
-    # GET: render scanner UI with staff/admin lists
+    # GET: render list view
     staff_list = Staff.query.order_by(Staff.name.asc()).all()
     admin_list = Admin.query.order_by(Admin.name.asc()).all()
-    return render_template('transactions/scan.html', staff_list=staff_list, admin_list=admin_list)
+    
+    # Find staff_id for current user - leave None for admin users
+    # They will be auto-assigned "System Administrator" staff in scan_borrow
+    current_staff_id = None
+    
+    return render_template('transactions/list.html', 
+                         staff_list=staff_list, 
+                         admin_list=admin_list,
+                         current_staff_id=current_staff_id)
 
 @transactions_bp.route('/return/<int:trans_id>', methods=['POST'])
 @login_required
@@ -276,8 +480,8 @@ def return_book(trans_id):
     if transaction.is_returned:
         return jsonify({'success': False, 'message': 'Book already returned'})
     
-    # Set return date
-    transaction.return_date = datetime.utcnow()
+    # Set return date to current local time
+    transaction.return_date = datetime.now()
     
     # Calculate fine if overdue
     transaction.calculate_fine()
@@ -348,41 +552,55 @@ def overdue_books():
 @transactions_bp.route('/api/students')
 @login_required
 def api_students():
-    search = request.args.get('q', '')
-    students = Student.query.filter_by(is_active=True)
-    
-    if search:
-        students = students.filter(
-            (Student.name.contains(search)) |
-            (Student.student_id.contains(search))
-        )
-    
-    students = students.limit(10).all()
-    
-    return jsonify([{
-        'id': s.student_id,
-        'text': f"{s.student_id} - {s.name} ({s.grade}{s.section})"
-    } for s in students])
+    try:
+        from sqlalchemy import or_
+        search = request.args.get('q', '')
+        students = Student.query.filter_by(is_active=True)
+        
+        if search:
+            students = students.filter(
+                or_(
+                    Student.name.like(f'%{search}%'),
+                    Student.student_id.like(f'%{search}%')
+                )
+            )
+        
+        students = students.limit(10).all()
+        
+        return jsonify([{
+            'id': s.student_id,
+            'text': f"{s.student_id} - {s.name} ({s.course})"
+        } for s in students])
+    except Exception as e:
+        print(f"Error in api_students: {e}")
+        return jsonify({'error': str(e)}), 500
 
 @transactions_bp.route('/api/books')
 @login_required
 def api_books():
-    search = request.args.get('q', '')
-    books = Book.query.filter_by(is_active=True).filter(Book.available_copies > 0)
-    
-    if search:
-        books = books.filter(
-            (Book.title.contains(search)) |
-            (Book.author.contains(search)) |
-            (Book.book_id.contains(search))
-        )
-    
-    books = books.limit(10).all()
-    
-    return jsonify([{
-        'id': b.book_id,
-        'text': f"{b.book_id} - {b.title} by {b.author} (Available: {b.available_copies})"
-    } for b in books])
+    try:
+        from sqlalchemy import or_
+        search = request.args.get('q', '')
+        books = Book.query.filter_by(is_active=True).filter(Book.available_copies > 0)
+        
+        if search:
+            books = books.filter(
+                or_(
+                    Book.title.like(f'%{search}%'),
+                    Book.author.like(f'%{search}%'),
+                    Book.book_id.like(f'%{search}%')
+                )
+            )
+        
+        books = books.limit(10).all()
+        
+        return jsonify([{
+            'id': b.book_id,
+            'text': f"{b.book_id} - {b.title} by {b.author} (Available: {b.available_copies})"
+        } for b in books])
+    except Exception as e:
+        print(f"Error in api_books: {e}")
+        return jsonify({'error': str(e)}), 500
 
 @transactions_bp.route('/clear-all', methods=['POST'])
 @login_required
@@ -420,6 +638,99 @@ def clear_all():
         return jsonify({
             'success': True, 
             'message': f'Successfully cleared {count} transaction(s) and updated book availability'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@transactions_bp.route('/archive_all', methods=['POST'])
+@login_required
+def archive_all():
+    """Archive all returned transactions"""
+    try:
+        # Only archive returned transactions that aren't already archived
+        returned_transactions = Transaction.query.filter(
+            Transaction.return_date.isnot(None),
+            Transaction.is_archived == False
+        ).all()
+        
+        count = len(returned_transactions)
+        
+        if count == 0:
+            return jsonify({
+                'success': False,
+                'message': 'No returned transactions to archive'
+            }), 400
+        
+        # Mark all as archived
+        for trans in returned_transactions:
+            trans.is_archived = True
+            trans.archived_at = datetime.utcnow()
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Successfully archived {count} returned transaction(s)'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@transactions_bp.route('/<int:trans_id>/archive', methods=['POST'])
+@login_required
+def archive_transaction(trans_id):
+    """Archive a single transaction"""
+    try:
+        transaction = Transaction.query.get_or_404(trans_id)
+        
+        if transaction.is_archived:
+            return jsonify({
+                'success': False,
+                'message': 'Transaction is already archived'
+            }), 400
+        
+        if not transaction.is_returned:
+            return jsonify({
+                'success': False,
+                'message': 'Can only archive returned transactions'
+            }), 400
+        
+        transaction.is_archived = True
+        transaction.archived_at = datetime.utcnow()
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Transaction archived successfully'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@transactions_bp.route('/<int:trans_id>/unarchive', methods=['POST'])
+@login_required
+def unarchive_transaction(trans_id):
+    """Unarchive a single transaction"""
+    try:
+        transaction = Transaction.query.get_or_404(trans_id)
+        
+        if not transaction.is_archived:
+            return jsonify({
+                'success': False,
+                'message': 'Transaction is not archived'
+            }), 400
+        
+        transaction.is_archived = False
+        transaction.archived_at = None
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Transaction unarchived successfully'
         })
         
     except Exception as e:

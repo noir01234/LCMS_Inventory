@@ -5,6 +5,7 @@ from app.models.student_model import Student
 from app.models.book_model import Book
 from app.models.transaction_model import Transaction
 from app.models.attendance_session_model import AttendanceSession
+from app.models.inventory_user_model import InventoryUser
 
 @socketio.on('connect')
 def on_connect():
@@ -15,7 +16,14 @@ def on_connect():
         join_room('transactions_room')
         join_room('attendance_room')
         join_room('staff_room')
-        print(f"User {current_user.username} connected to students, books, transactions, attendance, and staff rooms")
+        join_room('quiz_room')
+        
+        # Join inventory room if user is InventoryUser
+        if isinstance(current_user._get_current_object(), InventoryUser):
+            join_room('inventory_room')
+            print(f"Inventory User {current_user.username} connected to inventory room")
+        
+        print(f"User {current_user.username} connected to students, books, transactions, attendance, staff, and quiz rooms")
     else:
         print("Unauthenticated user attempted to connect")
 
@@ -28,7 +36,9 @@ def on_disconnect():
         leave_room('transactions_room')
         leave_room('attendance_room')
         leave_room('staff_room')
-        print(f"User {current_user.username} disconnected from students, books, transactions, attendance, and staff rooms")
+        leave_room('quiz_room')
+        leave_room('inventory_room')
+        print(f"User {current_user.username} disconnected from students, books, transactions, attendance, staff, and inventory rooms")
 
 @socketio.on('join_students')
 def on_join_students():
@@ -159,13 +169,21 @@ def broadcast_student_deleted(student_id):
 def _book_payload(book: Book):
     return {
         'book_id': book.book_id,
+        'call_number': book.call_number or '',
         'title': book.title,
         'author': book.author,
-        'isbn': book.isbn,
+        'edition': book.edition or '',
+        'volume': book.volume or '',
+        'pages': book.pages or '',
+        'price': float(book.price) if book.price else '',
+        'published_year': book.published_year or '',
+        'copyright_year': book.copyright_year or '',
+        'isbn': book.isbn or '',
         'category_id': book.category_id,
         'category_name': book.category.name if getattr(book, 'category', None) else '',
         'quantity': book.quantity,
-        'available_copies': book.available_copies
+        'available_copies': book.available_copies,
+        'date_received': book.date_received.strftime('%Y-%m-%d') if book.date_received else ''
     }
 
 def broadcast_book_added(book: Book):
@@ -195,7 +213,9 @@ def _transaction_payload(t: Transaction):
         'due_date': t.due_date.strftime('%Y-%m-%d'),
         'return_date': t.return_date.strftime('%Y-%m-%d %H:%M') if t.return_date else None,
         'fine': float(t.fine or 0),
-        'status': t.status
+        'status': t.status,
+        'school_year': t.school_year or '',
+        'semester': t.semester or ''
     }
 
 def broadcast_transaction_added(t: Transaction):
@@ -214,6 +234,8 @@ def _session_payload(s: AttendanceSession):
         'title': s.title,
         'date': s.date.isoformat(),
         'display_title': s.display_title(),
+        'school_year': s.school_year or '',
+        'semester': s.semester or ''
     }
 
 def broadcast_session_added(s: AttendanceSession):

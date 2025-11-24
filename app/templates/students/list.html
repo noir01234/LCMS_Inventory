@@ -46,9 +46,9 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0"><i class="fas fa-users me-2"></i>Student Records</h5>
-        <small class="text-muted">Showing {{ students.items|length }} of {{ students.total }} students</small>
+        <small class="text-white opacity-75">Showing {{ students.items|length }} of {{ students.total }} students</small>
     </div>
-    <div class="card-body p-0">
+    <div class="card-body table-container p-0">
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead class="table-light">
@@ -68,7 +68,25 @@
                         {% for s in students.items %}
                         <tr class="student-row" id="student_row_{{ s.student_id }}" data-student-id="{{ s.student_id }}">
                             <td><span class="badge bg-secondary">{{ s.student_id }}</span></td>
-                            <td><strong>{{ s.name }}</strong></td>
+                            <td>
+                                <strong>{{ s.name }}</strong>
+                                {% if s.is_staff %}
+                                <span class="badge bg-primary ms-2" title="Also in Staff Directory">
+                                    <i class="fas fa-user-tie me-1"></i>Staff
+                                </span>
+                                {% endif %}
+                                <div class="mt-1">
+                                    {% if s.sanctions_cleared_this_semester %}
+                                        <span class="badge bg-success" title="Sanctions cleared this period">
+                                            <i class="fas fa-check-circle me-1"></i>Cleared this sem
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark" title="Sanctions may apply">
+                                            <i class="fas fa-exclamation-circle me-1"></i>Pending check
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </td>
                             <td>{{ s.course }}</td>
                             <td>{{ s.department }}</td>
                             <td>{{ s.contact_no or '-' }}</td>
@@ -331,6 +349,60 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('edit_department').value = this.value ? dept : '';
     });
     
+    // Handle add student form submission - AJAX without page refresh
+    const addStudentModal = document.getElementById('addStudentModal');
+    const addForm = addStudentModal.querySelector('form');
+    const addSubmitBtn = addForm.querySelector('button[type="submit"]');
+    
+    addSubmitBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        
+        if (!addForm.checkValidity()) {
+            addForm.reportValidity();
+            return;
+        }
+        
+        // Get form data
+        const formData = new FormData(addForm);
+        
+        // Show loading state
+        addSubmitBtn.disabled = true;
+        addSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Adding...';
+        
+        // Submit via AJAX
+        fetch(addForm.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Close modal
+                bootstrap.Modal.getInstance(addStudentModal).hide();
+                
+                // Reset form
+                addForm.reset();
+                
+                // Reload the page to show the new student
+                location.reload();
+            } else {
+                alert('Error: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while adding the student.');
+        })
+        .finally(() => {
+            // Reset button
+            addSubmitBtn.disabled = false;
+            addSubmitBtn.innerHTML = 'Add Student';
+        });
+    });
+    
     // Edit Student Button Click
     document.querySelectorAll('.edit-student-btn').forEach(btn => {
         btn.addEventListener('click', function() {
@@ -421,7 +493,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     const row = document.querySelector(`tr[data-student-id="${studentId}"]`);
                     if (row) {
                         const nameCell = row.querySelector('td:nth-child(2)');
-                        nameCell.innerHTML = `<strong>${data.student.name}</strong>`;
+                        let nameCellHTML = `<strong>${data.student.name}</strong>`;
+                        if (data.student.is_staff) {
+                            nameCellHTML += `
+                                <span class="badge bg-primary ms-2" title="Also in Staff Directory">
+                                    <i class="fas fa-user-tie me-1"></i>Staff
+                                </span>`;
+                        }
+                        nameCell.innerHTML = nameCellHTML;
                         row.querySelector('td:nth-child(3)').textContent = data.student.course;
                         row.querySelector('td:nth-child(4)').textContent = data.student.department;
                         row.querySelector('td:nth-child(5)').textContent = data.student.contact_no || '-';

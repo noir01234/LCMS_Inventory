@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+
+{% block title %}Student Sanctions - LCMS{% endblock %}
+{% block page_title %}Student Sanctions{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-2 text-dark fw-bold">
+                    <i class="fas fa-exclamation-triangle me-2 text-primary"></i>
+                    Student Sanction Records
+                </h1>
+                <p class="text-muted mb-0">Track and manage student sanctions by semester and year</p>
+            </div>
+            <div class="d-flex gap-2">
+                {% if current_user.can_manage_students() %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#applySanctionModal">
+                    <i class="fas fa-plus-circle me-2"></i>Apply Sanction
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('sanctions.view_records') }}">
+            <div class="row g-3">
+                <!-- Student Search -->
+                <div class="col-md-3">
+                    <label for="student" class="form-label fw-medium">
+                        <i class="fas fa-user me-2"></i>Student ID
+                    </label>
+                    <input type="text" 
+                           class="form-control" 
+                           id="student" 
+                           name="student"
+                           value="{{ student_filter or '' }}"
+                           placeholder="Search by Student ID...">
+                </div>
+                
+                <!-- Semester Filter -->
+                <div class="col-md-2">
+                    <label for="semester" class="form-label fw-medium">
+                        <i class="fas fa-calendar me-2"></i>Semester
+                    </label>
+                    <select class="form-select" id="semester" name="semester">
+                        <option value="">All</option>
+                        {% for sem in semesters %}
+                        <option value="{{ sem }}" {% if semester_filter == sem %}selected{% endif %}>
+                            {{ sem }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Year Filter -->
+                <div class="col-md-2">
+                    <label for="year" class="form-label fw-medium">
+                        <i class="fas fa-graduation-cap me-2"></i>School Year
+                    </label>
+                    <select class="form-select" id="year" name="year">
+                        <option value="">All</option>
+                        {% for yr in years %}
+                        <option value="{{ yr }}" {% if year_filter == yr %}selected{% endif %}>
+                            {{ yr }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Status Filter -->
+                <div class="col-md-2">
+                    <label for="status" class="form-label fw-medium">
+                        <i class="fas fa-check-circle me-2"></i>Status
+                    </label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">All</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                        <option value="cleared" {% if status_filter == 'cleared' %}selected{% endif %}>Cleared</option>
+                    </select>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="d-flex gap-2 w-100">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fas fa-filter me-2"></i>Apply
+                        </button>
+                        <a href="{{ url_for('sanctions.view_records') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-redo me-1"></i>Clear
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Sanctions Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Sanction Records
+        </h5>
+        <small class="text-muted">
+            Showing {{ sanctions|length }} records
+        </small>
+    </div>
+    <div class="card-body p-0">
+        {% if sanctions %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Reason</th>
+                        <th>Period</th>
+                        <th>Applied By</th>
+                        <th>Applied Date</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sanction in sanctions %}
+                    <tr class="sanction-row {% if not sanction.is_active %}table-secondary{% endif %}">
+                        <td>
+                            <strong>{{ sanction.student.name }}</strong>
+                            <div class="text-muted small">{{ sanction.student_id }}</div>
+                        </td>
+                        <td>
+                            {{ sanction.reason }}
+                            {% if sanction.rule %}
+                            <div class="text-muted small">Rule: {{ sanction.rule.rule_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-info">{{ sanction.semester }}</span>
+                            <div class="small text-muted">{{ sanction.school_year }}</div>
+                        </td>
+                        <td>
+                            {% if sanction.applied_by %}
+                            <div>{{ sanction.applied_by.name }}</div>
+                            <small class="text-muted">{{ sanction.applied_by.position }}</small>
+                            {% else %}
+                            <span class="text-muted">N/A</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div>{{ sanction.applied_at.strftime('%b %d, %Y') }}</div>
+                            <small class="text-muted">{{ sanction.applied_at.strftime('%I:%M %p') }}</small>
+                        </td>
+                        <td>
+                            {% if sanction.is_active %}
+                            <span class="badge bg-danger">
+                                <i class="fas fa-exclamation-circle me-1"></i>Active
+                            </span>
+                            {% else %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-check-circle me-1"></i>Cleared
+                            </span>
+                            {% if sanction.cleared_at %}
+                            <div class="small text-muted mt-1">
+                                {{ sanction.cleared_at.strftime('%b %d, %Y') }}
+                            </div>
+                            {% if sanction.cleared_by %}
+                            <div class="small text-muted">
+                                by {{ sanction.cleared_by.name }}
+                            </div>
+                            {% endif %}
+                            {% endif %}
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if sanction.is_active and current_user.can_manage_students() %}
+                            <button class="btn btn-sm btn-success clear-sanction"
+                                    data-sanction-id="{{ sanction.sanction_id }}"
+                                    data-student-name="{{ sanction.student.name }}"
+                                    title="Clear Sanction">
+                                <i class="fas fa-check"></i>
+                            </button>
+                            {% endif %}
+                            <a class="btn btn-sm btn-outline-info"
+                               href="{{ url_for('students.view_student', student_id=sanction.student_id) }}"
+                               title="Open Student Profile">
+                                <i class="fas fa-user-graduate"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-clipboard-check fa-4x text-muted mb-4"></i>
+            <h5 class="text-muted">No Sanction Records Found</h5>
+            <p class="text-muted mb-4">
+                {% if semester_filter or year_filter or status_filter or student_filter %}
+                No sanctions match your current filters.
+                {% else %}
+                No sanctions have been applied yet.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Apply Sanction Modal -->
+<div class="modal fade" id="applySanctionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus-circle me-2"></i>Apply Sanction
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('sanctions.apply_sanction') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="apply_student_id" class="form-label">Student ID <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="apply_student_id" name="student_id" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="apply_reason" class="form-label">Reason <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="apply_reason" name="reason" rows="3" required 
+                                  placeholder="e.g., Missed 3 library events"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="apply_rule_id" class="form-label">Related Rule (Optional)</label>
+                        <select class="form-select" id="apply_rule_id" name="rule_id">
+                            <option value="">None</option>
+                            <!-- Add rules here dynamically -->
+                        </select>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="apply_semester" class="form-label">Semester</label>
+                                <input type="text" class="form-control" id="apply_semester" name="semester" 
+                                       placeholder="Current semester">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="apply_school_year" class="form-label">School Year</label>
+                                <input type="text" class="form-control" id="apply_school_year" name="school_year" 
+                                       placeholder="Current year">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-check me-2"></i>Apply Sanction
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Clear Sanction Modal -->
+<div class="modal fade" id="clearSanctionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle me-2"></i>Clear Sanction
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="clearSanctionForm">
+                <div class="modal-body">
+                    <p>Clear sanction for <strong id="clear_student_name"></strong>?</p>
+                    
+                    <div class="mb-3">
+                        <label for="clearance_notes" class="form-label">Notes (Optional)</label>
+                        <textarea class="form-control" id="clearance_notes" name="clearance_notes" rows="3" 
+                                  placeholder="Reason for clearing..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check me-2"></i>Clear Sanction
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Details Modal removed: sanctions are viewed on Student Profile -->
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Clear sanction handlers
+    document.querySelectorAll('.clear-sanction').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const sanctionId = this.dataset.sanctionId;
+            const studentName = this.dataset.studentName;
+            
+            document.getElementById('clear_student_name').textContent = studentName;
+            document.getElementById('clearSanctionForm').action = `/sanctions/clear/${sanctionId}`;
+            
+            new bootstrap.Modal(document.getElementById('clearSanctionModal')).show();
+        });
+    });
+    
+    // View details removed: direct to student profile via action link
+    
+    // Auto-submit filters on change
+    document.getElementById('semester').addEventListener('change', function() {
+        this.form.submit();
+    });
+    document.getElementById('year').addEventListener('change', function() {
+        this.form.submit();
+    });
+    document.getElementById('status').addEventListener('change', function() {
+        this.form.submit();
+    });
+});
+</script>
+{% endblock %}

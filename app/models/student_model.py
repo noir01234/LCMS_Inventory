@@ -12,6 +12,17 @@ class Student(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
     
+    # Sanction clearing fields (semester-based)
+    sanctions_waived = db.Column(db.Boolean, default=False, nullable=False)  # Legacy - kept for compatibility
+    sanctions_cleared_semester = db.Column(db.String(20))  # e.g., '1st Semester', '2nd Semester'
+    sanctions_cleared_school_year = db.Column(db.String(20))  # e.g., '2024-2025'
+    sanctions_cleared_at = db.Column(db.DateTime)  # When sanctions were cleared
+    sanctions_cleared_by = db.Column(db.Integer)  # Staff/Admin who cleared (negative for admins)
+    
+    # Legacy fields (kept for backward compatibility)
+    sanctions_waived_at = db.Column(db.DateTime)
+    sanctions_waived_by = db.Column(db.Integer, db.ForeignKey('staff.staff_id'))
+    
     # Relationships
     transactions = db.relationship('Transaction', backref='student', lazy=True)
     attendance_records = db.relationship('Attendance', backref='student', lazy=True, cascade='all, delete-orphan')
@@ -27,20 +38,46 @@ class Student(db.Model):
         from app.models.transaction_model import Transaction
         return Transaction.query.filter_by(
             student_id=self.student_id,
-            return_date=None
+            return_date=None,
+            is_archived=False
         ).count()
     
     @property
     def total_borrowings(self):
-        return len(self.transactions)
+        # Only count non-archived transactions
+        from app.models.transaction_model import Transaction
+        return Transaction.query.filter_by(
+            student_id=self.student_id,
+            is_archived=False
+        ).count()
 
     @property
     def attendance_count(self):
         try:
             from app.models.attendance_model import Attendance
-            return Attendance.query.filter_by(student_id=self.student_id).count()
+            return Attendance.query.filter_by(
+                student_id=self.student_id,
+                is_archived=False
+            ).count()
         except Exception:
             return 0
+    
+    @property
+    def sanctions_cleared_this_semester(self):
+        """
+        Check if sanctions have been cleared for the CURRENT semester/school year
+        This automatically resets when a new semester begins!
+        """
+        if not self.sanctions_cleared_semester or not self.sanctions_cleared_school_year:
+            return False
+        
+        from app.utils.semester_utils import get_current_semester, get_current_school_year
+        current_semester = get_current_semester()
+        current_year = get_current_school_year()
+        
+        # Sanctions are only cleared if they were cleared in THIS semester and year
+        return (self.sanctions_cleared_semester == current_semester and 
+                self.sanctions_cleared_school_year == current_year)
     
     @property
     def first_name(self):

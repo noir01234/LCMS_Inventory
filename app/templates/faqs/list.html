@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% block title %}Manage Library Quiz{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1"><i class="fas fa-brain me-2"></i>Library Quiz Questions</h1>
+            <p class="text-muted">Manage quiz for {{ selected_semester }} {{ selected_school_year }}</p>
+        </div>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addQuizModal">
+            <i class="fas fa-plus me-2"></i>Add New Question
+        </button>
+    </div>
+
+    <!-- Period Filter -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-5">
+                    <label class="form-label">Semester</label>
+                    <select name="semester" class="form-select" onchange="this.form.submit()">
+                        <option value="1st Semester" {% if selected_semester == '1st Semester' %}selected{% endif %}>1st Semester</option>
+                        <option value="2nd Semester" {% if selected_semester == '2nd Semester' %}selected{% endif %}>2nd Semester</option>
+                        <option value="Summer" {% if selected_semester == 'Summer' %}selected{% endif %}>Summer</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">School Year</label>
+                    <input type="text" name="school_year" class="form-control" value="{{ selected_school_year }}" placeholder="e.g., 2024-2025">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-secondary w-100">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quiz Questions List -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            {% if quizzes %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th width="50%">Question</th>
+                                <th width="30%">Answer</th>
+                                <th>Points</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for quiz in quizzes %}
+                            <tr data-quiz-id="{{ quiz.id }}">
+                                <td>{{ quiz.question }}</td>
+                                <td><small class="text-muted">{{ quiz.answer[:50] }}{% if quiz.answer|length > 50 %}...{% endif %}</small></td>
+                                <td>{{ quiz.points }}</td>
+                                <td>
+                                    {% if quiz.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-warning" onclick='editQuiz({{ quiz.id }}, {{ quiz.question|tojson }}, {{ quiz.answer|tojson }}, {{ quiz.points }}, {{ quiz.is_active|lower }})'>
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteQuiz({{ quiz.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="fas fa-brain fa-3x mb-3"></i>
+                    <p>No quiz questions found for this period.</p>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addQuizModal">
+                        Add First Question
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Add Quiz Modal -->
+<div class="modal fade" id="addQuizModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-2"></i>Add New Quiz Question</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addQuizForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Question <span class="text-danger">*</span></label>
+                        <textarea name="question" class="form-control" rows="2" required placeholder="Enter quiz question..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Answer <span class="text-danger">*</span></label>
+                        <textarea name="answer" class="form-control" rows="2" required placeholder="Enter correct answer..."></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label class="form-label">Points</label>
+                            <input type="number" name="points" class="form-control" value="1" min="1" max="10">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Semester</label>
+                            <input type="text" name="semester" class="form-control" value="{{ selected_semester }}" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">School Year</label>
+                            <input type="text" name="school_year" class="form-control" value="{{ selected_school_year }}" readonly>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Quiz Modal -->
+<div class="modal fade" id="editQuizModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Quiz Question</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editQuizForm">
+                <input type="hidden" id="editQuizId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Question <span class="text-danger">*</span></label>
+                        <textarea id="editQuestion" name="question" class="form-control" rows="2" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Answer <span class="text-danger">*</span></label>
+                        <textarea id="editAnswer" name="answer" class="form-control" rows="2" required></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Points</label>
+                            <input type="number" id="editPoints" name="points" class="form-control" min="1" max="10">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Status</label>
+                            <select id="editIsActive" name="is_active" class="form-select">
+                                <option value="true">Active</option>
+                                <option value="false">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Update Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border: none; border-radius: 12px; overflow: hidden;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #4FB0D1, #39a3bf); color: white; border: none;">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle me-2"></i>Success!
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <div class="mb-3">
+                    <i class="fas fa-check-circle" style="font-size: 4rem; color: #51cf66;"></i>
+                </div>
+                <h4 id="successMessage" class="mb-3">Quiz question added successfully!</h4>
+                <div class="alert" style="background: #f8f9fa; border-left: 4px solid #4FB0D1;">
+                    <p class="mb-2"><strong>Question:</strong></p>
+                    <p id="successQuizQuestion" class="mb-2"></p>
+                    <p class="mb-0"><strong>Points:</strong> <span id="successQuizPoints"></span></p>
+                </div>
+            </div>
+            <div class="modal-footer" style="border: none;">
+                <button type="button" class="btn" style="background: linear-gradient(135deg, #4FB0D1, #39a3bf); color: white;" data-bs-dismiss="modal">
+                    <i class="fas fa-check me-2"></i>Okay
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Add Quiz
+document.getElementById('addQuizForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Adding...';
+    
+    fetch('{{ url_for("faqs.add_faq") }}', {
+        method: 'POST',
+        body: formData,
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(r => r.json())
+    .then(data => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+        
+        if (data.success) {
+            // Close add modal
+            bootstrap.Modal.getInstance(document.getElementById('addQuizModal')).hide();
+            
+            // Show success modal
+            document.getElementById('successMessage').textContent = data.message;
+            document.getElementById('successQuizQuestion').textContent = data.quiz.question;
+            document.getElementById('successQuizPoints').textContent = data.quiz.points;
+            new bootstrap.Modal(document.getElementById('successModal')).show();
+            
+            // Reset form
+            document.getElementById('addQuizForm').reset();
+            
+            // Emit socket event for real-time update
+            if (typeof socket !== 'undefined') {
+                socket.emit('quiz_added', data.quiz);
+            }
+            
+            // Reload after modal closes to show new quiz
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(err => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+        alert('Error: ' + err);
+    });
+});
+
+// Edit Quiz
+function editQuiz(id, question, answer, points, isActive) {
+    document.getElementById('editQuizId').value = id;
+    document.getElementById('editQuestion').value = question;
+    document.getElementById('editAnswer').value = answer;
+    document.getElementById('editPoints').value = points;
+    document.getElementById('editIsActive').value = isActive ? 'true' : 'false';
+    new bootstrap.Modal(document.getElementById('editQuizModal')).show();
+}
+
+document.getElementById('editQuizForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const id = document.getElementById('editQuizId').value;
+    const formData = new FormData(this);
+    
+    fetch(`{{ url_for("faqs.edit_faq", faq_id=0) }}`.replace('0', id), {
+        method: 'POST',
+        body: formData,
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+});
+
+// Delete Quiz
+function deleteQuiz(id) {
+    if (!confirm('Are you sure you want to delete this quiz question?')) return;
+    
+    fetch(`{{ url_for("faqs.delete_faq", faq_id=0) }}`.replace('0', id), {
+        method: 'POST',
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+}
+</script>
+
+<!-- SocketIO for real-time updates -->
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<script>
+const socket = io();
+
+// Listen for new quiz additions from other users
+socket.on('quiz_added', function(quiz) {
+    // Show notification
+    const notification = document.createElement('div');
+    notification.style.cssText = 'position: fixed; top: 80px; right: 20px; background: linear-gradient(135deg, #4FB0D1, #39a3bf); color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 9999; animation: slideInRight 0.3s ease;';
+    notification.innerHTML = '<i class="fas fa-plus-circle me-2"></i><strong>New Quiz Added!</strong><br><small>' + quiz.question.substring(0, 50) + '...</small>';
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.animation = 'slideOutRight 0.3s ease';
+        setTimeout(() => {
+            notification.remove();
+            // Reload to show new quiz
+            location.reload();
+        }, 300);
+    }, 3000);
+});
+</script>
+
+<style>
+@keyframes slideInRight {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideOutRight {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+</style>
+{% endblock %}

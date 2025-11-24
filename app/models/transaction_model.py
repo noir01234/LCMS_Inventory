@@ -17,6 +17,11 @@ class Transaction(db.Model):
     return_date = db.Column(db.DateTime)
     fine = db.Column(db.Numeric(10, 2), default=0.00)
     notes = db.Column(db.Text)
+    school_year = db.Column(db.String(20))  # e.g., "2024-2025"
+    semester = db.Column(db.String(20))  # e.g., "1st Semester", "2nd Semester", "Summer"
+    processed_by = db.Column(db.String(100))  # Name of the person who processed the transaction
+    is_archived = db.Column(db.Boolean, default=False, nullable=False)
+    archived_at = db.Column(db.DateTime)
     
     # Relationships
     staff = db.relationship('Staff', backref='transactions', lazy=True, foreign_keys=[staff_id])

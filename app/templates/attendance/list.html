@@ -19,6 +19,11 @@
         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSessionModal">
           <i class="fas fa-plus-circle me-2"></i>Add Session
         </button>
+        {% if not show_archived %}
+        <button class="btn btn-warning" onclick="confirmArchiveAll()">
+          <i class="fas fa-archive me-2"></i>Archive All
+        </button>
+        {% endif %}
         {% endif %}
       </div>
     </div>
@@ -29,20 +34,50 @@
 <div class="card mb-4">
   <div class="card-body">
     <form class="row g-3" id="attendanceFilterForm">
-      <div class="col-md-6">
-        <label class="form-label fw-medium">Search</label>
-        <div class="input-group">
-          <span class="input-group-text"><i class="fas fa-search"></i></span>
-          <input type="text" class="form-control" name="search" placeholder="Name or Student ID" value="{{ search or '' }}">
+      <div class="col-md-3">
+        <label class="form-label fw-medium">
+          <i class="fas fa-search me-1"></i>Search
+        </label>
+        <input type="text" class="form-control" name="search" placeholder="Session title" value="{{ search or '' }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-medium">
+          <i class="fas fa-calendar-alt me-1"></i>Date
+        </label>
+        <input type="date" class="form-control" name="date" value="{{ selected_date or '' }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-medium">
+          <i class="fas fa-graduation-cap me-1"></i>School Year
+        </label>
+        <select class="form-select" name="school_year">
+          <option value="">All Years</option>
+          {% for sy in school_year_choices %}
+          <option value="{{ sy }}" {% if selected_school_year == sy %}selected{% endif %}>{{ sy }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-medium">
+          <i class="fas fa-book-open me-1"></i>Semester
+        </label>
+        <select class="form-select" name="semester">
+          <option value="">All Semesters</option>
+          {% for sem in semester_choices %}
+          <option value="{{ sem }}" {% if selected_semester == sem %}selected{% endif %}>{{ sem }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-medium d-block">View</label>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="showArchived" {% if show_archived %}checked{% endif %} onchange="toggleArchived()">
+          <label class="form-check-label" for="showArchived">Show Archived</label>
         </div>
       </div>
-      <div class="col-md-4">
-        <label class="form-label fw-medium">Date</label>
-  <input type="date" class="form-control" name="date" value="{{ selected_date or '' }}">
-      </div>
-      <div class="col-md-2 d-grid align-self-end">
-        <button type="submit" class="btn btn-outline-primary">
-          <i class="fas fa-filter me-1"></i>Filter
+      <div class="col-md-1 d-grid align-self-end">
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-filter"></i>
         </button>
       </div>
     </form>
@@ -55,13 +90,15 @@
     <h5 class="mb-0"><i class="fas fa-list me-2"></i>Attendance Sessions</h5>
     <small class="text-muted">Showing <span id="attCount">{{ sessions|length if sessions is defined else 0 }}</span> session(s)</small>
   </div>
-  <div class="card-body p-0">
+  <div class="card-body table-container p-0">
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead class="table-light">
           <tr>
             <th>Title</th>
             <th>Date</th>
+            <th>School Year</th>
+            <th>Semester</th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
@@ -74,15 +111,36 @@
                   {{ s.title }}
                 </a>
               </td>
-              <td>{{ s.date.strftime('%b %d, %Y') }}</td>
+              <td>
+                {{ s.date.strftime('%b %d, %Y') }}
+                {% if s.is_archived %}
+                <span class="badge bg-dark ms-2">Archived</span>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-info">{{ s.school_year or 'N/A' }}</span></td>
+              <td><span class="badge bg-secondary">{{ s.semester or 'N/A' }}</span></td>
               <td class="text-end">
+                {% if s.is_archived %}
+                  {% if current_user.is_admin() %}
+                  <button class="btn btn-sm btn-outline-info unarchive-session" data-id="{{ s.id }}">
+                    <i class="fas fa-box-open me-1"></i>Unarchive
+                  </button>
+                  {% else %}
+                  <span class="text-muted small">Archived {{ s.archived_at.strftime('%Y-%m-%d') }}</span>
+                  {% endif %}
+                {% else %}
                 <div class="btn-group btn-group-sm" role="group">
                   <button class="btn btn-outline-secondary edit-session" data-id="{{ s.id }}" data-title="{{ s.title }}" data-date="{{ s.date.isoformat() }}">
                     <i class="fas fa-edit"></i>
                   </button>
+                  {% if current_user.is_admin() %}
+                  <button class="btn btn-outline-warning archive-session" data-id="{{ s.id }}">
+                    <i class="fas fa-archive"></i>
+                  </button>
                   <button class="btn btn-outline-danger delete-session" data-id="{{ s.id }}">
                     <i class="fas fa-trash"></i>
                   </button>
+                  {% endif %}
                   <a class="btn btn-outline-dark" href="{{ url_for('attendance.kiosk', session_id=s.id) }}" target="_blank" rel="noopener" title="Open Kiosk">
                     <i class="fas fa-tv"></i>
                   </a>
@@ -90,12 +148,13 @@
                     <i class="fas fa-arrow-right"></i>
                   </a>
                 </div>
+                {% endif %}
               </td>
             </tr>
             {% endfor %}
           {% else %}
             <tr>
-              <td colspan="3" class="text-center text-muted py-5">
+              <td colspan="5" class="text-center text-muted py-5">
                 <i class="fas fa-clipboard-list fa-2x mb-2"></i>
                 <div>No attendance sessions yet</div>
               </td>
@@ -129,6 +188,24 @@
               <div class="col-md-6">
                 <label for="add_session_title" class="form-label fw-medium">Title</label>
                 <input type="text" class="form-control" id="add_session_title" name="title" placeholder="e.g., Library Event">
+              </div>
+              <div class="col-md-6">
+                <label for="add_school_year" class="form-label fw-medium">School Year *</label>
+                <select class="form-select" id="add_school_year" name="school_year" required>
+                  <option value="">-- Auto-detect --</option>
+                  {% for sy in school_year_choices %}
+                  <option value="{{ sy }}" {% if sy == current_school_year %}selected{% endif %}>{{ sy }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="add_semester" class="form-label fw-medium">Semester *</label>
+                <select class="form-select" id="add_semester" name="semester" required>
+                  <option value="">-- Auto-detect --</option>
+                  {% for sem in semester_choices %}
+                  <option value="{{ sem }}" {% if sem == current_semester %}selected{% endif %}>{{ sem }}</option>
+                  {% endfor %}
+                </select>
               </div>
             </div>
           </div>
@@ -187,6 +264,8 @@ function initAttendancePage() {
           <a href="${viewUrl}" class="text-decoration-none fw-semibold">${s.title}</a>
         </td>
         <td>${dateText}</td>
+        <td><span class="badge bg-info">${s.school_year || 'N/A'}</span></td>
+        <td><span class="badge bg-secondary">${s.semester || 'N/A'}</span></td>
         <td class="text-end">
           <div class="btn-group btn-group-sm" role="group">
             <button class="btn btn-outline-secondary edit-session" data-id="${s.id}" data-title="${s.title}" data-date="${s.date}">
@@ -245,6 +324,8 @@ function initAttendancePage() {
     const fd = new FormData();
     fd.append('date', document.getElementById('add_session_date').value);
     fd.append('title', document.getElementById('add_session_title').value);
+    fd.append('school_year', document.getElementById('add_school_year').value);
+    fd.append('semester', document.getElementById('add_semester').value);
     fetch(CREATE_URL, {
       method: 'POST',
       headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
@@ -329,7 +410,137 @@ function initAttendancePage() {
       if (data && data.success) removeSessionRow(id); else alert('Delete failed');
       return;
     }
+    
+    const archiveBtn = e.target.closest('.archive-session');
+    if (archiveBtn) {
+      const id = archiveBtn.dataset.id;
+      await archiveSession(id);
+      return;
+    }
+    
+    const unarchiveBtn = e.target.closest('.unarchive-session');
+    if (unarchiveBtn) {
+      const id = unarchiveBtn.dataset.id;
+      await unarchiveSession(id);
+      return;
+    }
   });
+}
+
+// Archive All Sessions
+async function confirmArchiveAll() {
+  if (!confirm('Archive all attendance sessions?\n\nThey will be hidden from the main view but can be accessed using the "Show Archived" filter.')) {
+    return;
+  }
+
+  try {
+    const resp = await fetch("{{ url_for('attendance.archive_all') }}", {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const data = await resp.json();
+    
+    if (data.success) {
+      showAlert('success', data.message);
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      throw new Error(data.message || 'Failed to archive sessions');
+    }
+  } catch(err) {
+    showAlert('danger', err.message || 'Failed to archive sessions');
+  }
+}
+
+// Archive single session
+async function archiveSession(id) {
+  if (!confirm('Archive this session?\n\nIt will be hidden from the main view.')) {
+    return;
+  }
+
+  try {
+    const resp = await fetch(`/attendance/${id}/archive`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const data = await resp.json();
+    
+    if (data.success) {
+      showAlert('success', data.message);
+      const row = document.getElementById(`session_row_${id}`);
+      if (row) {
+        row.style.transition = 'opacity 0.3s';
+        row.style.opacity = '0';
+        setTimeout(() => row.remove(), 300);
+      }
+    } else {
+      throw new Error(data.message || 'Failed to archive session');
+    }
+  } catch(err) {
+    showAlert('danger', err.message || 'Failed to archive session');
+  }
+}
+
+// Unarchive single session
+async function unarchiveSession(id) {
+  if (!confirm('Unarchive this session?\n\nIt will be restored to the active sessions list.')) {
+    return;
+  }
+
+  try {
+    const resp = await fetch(`/attendance/${id}/unarchive`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const data = await resp.json();
+    
+    if (data.success) {
+      showAlert('success', data.message);
+      const row = document.getElementById(`session_row_${id}`);
+      if (row) {
+        row.style.transition = 'opacity 0.3s';
+        row.style.opacity = '0';
+        setTimeout(() => row.remove(), 300);
+      }
+    } else {
+      throw new Error(data.message || 'Failed to unarchive session');
+    }
+  } catch(err) {
+    showAlert('danger', err.message || 'Failed to unarchive session');
+  }
+}
+
+// Toggle between active and archived view
+function toggleArchived() {
+  const showArchived = document.getElementById('showArchived').checked;
+  const url = new URL(window.location.href);
+  if (showArchived) {
+    url.searchParams.set('show_archived', 'true');
+  } else {
+    url.searchParams.delete('show_archived');
+  }
+  window.location.href = url.toString();
+}
+
+// Helper function to show alerts
+function showAlert(type, message) {
+  const alertDiv = document.createElement('div');
+  alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+  alertDiv.innerHTML = `
+    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>${message}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  `;
+  const cardBody = document.querySelector('.card-body');
+  if (cardBody) {
+    cardBody.parentElement.insertBefore(alertDiv, cardBody);
+  }
+  
+  // Auto-dismiss after 5 seconds
+  setTimeout(() => {
+    alertDiv.remove();
+  }, 5000);
 }
 
 if (document.readyState === 'loading') {

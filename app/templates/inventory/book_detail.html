@@ -1,0 +1,282 @@
+{% extends "inventory/base.html" %}
+
+{% block title %}Book Details - {{ book.title }}{% endblock %}
+{% block page_title %}Inventory Check{% endblock %}
+{% block page_subtitle %}Book information and inventory check remarks{% endblock %}
+
+{% block header_actions %}
+<a href="{{ url_for('inventory.inventory_check') }}" class="header-btn">
+    <i class="fas fa-arrow-left"></i>
+    Back to Search
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Two Column Layout -->
+<div class="row g-4">
+    <!-- Left Card: Book Information -->
+    <div class="col-md-6">
+        <div class="card" style="height: 100%;">
+            <div class="card-body" style="padding: 24px;">
+                <h5 class="card-title mb-4" style="font-weight: 700; font-size: 18px; color: #1e293b; border-bottom: 2px solid #4FB0D1; padding-bottom: 12px;">
+                    <i class="fas fa-book text-primary me-2"></i>
+                    Book Information
+                </h5>
+                
+                <div class="mb-4">
+                    <h6 style="font-weight: 700; font-size: 17px; color: #1e293b; margin-bottom: 16px;">{{ book.title }}</h6>
+                    
+                    <div class="d-flex gap-2 mb-3">
+                        <span class="badge" style="background: #4FB0D1; padding: 6px 14px; font-size: 13px;">
+                            {{ book.call_number }}
+                        </span>
+                        <span class="badge bg-light text-dark" style="padding: 6px 14px; font-size: 13px;">
+                            {{ book.category.name if book.category else 'N/A' }}
+                        </span>
+                        <span class="badge bg-success" style="padding: 6px 14px; font-size: 13px;">
+                            {{ book.available_copies }}/{{ book.quantity }} Available
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-user me-2"></i>Author</label>
+                            <div class="info-value">{{ book.author }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-barcode me-2"></i>ISBN</label>
+                            <div class="info-value">{{ book.isbn or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-bookmark me-2"></i>Edition</label>
+                            <div class="info-value">{{ book.edition or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-layer-group me-2"></i>Volume</label>
+                            <div class="info-value">{{ book.volume or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-calendar me-2"></i>Published Year</label>
+                            <div class="info-value">{{ book.published_year or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-copyright me-2"></i>Copyright Year</label>
+                            <div class="info-value">{{ book.copyright_year or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-file-alt me-2"></i>Pages</label>
+                            <div class="info-value">{{ book.pages or 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="info-item">
+                            <label><i class="fas fa-tag me-2"></i>Price</label>
+                            <div class="info-value">₱{{ '{:,.2f}'.format(book.price) if book.price else 'N/A' }}</div>
+                        </div>
+                    </div>
+                    
+                    {% if book.date_received %}
+                    <div class="col-md-12">
+                        <div class="info-item">
+                            <label><i class="fas fa-calendar-check me-2"></i>Date Received</label>
+                            <div class="info-value">{{ book.date_received.strftime('%B %d, %Y') }}</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Right Card: Add Check Form & History -->
+    <div class="col-md-6">
+        <!-- Add Check Form Card -->
+        <div class="card mb-4" style="border: 2px solid #4FB0D1;">
+            <div class="card-body" style="padding: 24px;">
+                <h5 class="card-title mb-3" style="font-weight: 700; font-size: 18px; color: #1e293b;">
+                    <i class="fas fa-clipboard-check text-primary me-2"></i>
+                    Add New Check
+                </h5>
+                
+                {% if is_available %}
+                <form method="POST" action="{{ url_for('inventory.add_check', book_id=book.book_id) }}">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-weight: 600; color: #475569; font-size: 13px;">Semester</label>
+                            <select name="semester" class="form-select" required style="border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+                                <option value="">Select Semester</option>
+                                <option value="1st Semester">1st Semester</option>
+                                <option value="2nd Semester">2nd Semester</option>
+                                <option value="Summer">Summer</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-weight: 600; color: #475569; font-size: 13px;">School Year</label>
+                            <input type="text" 
+                                   name="school_year" 
+                                   class="form-control" 
+                                   placeholder="e.g., 2024-2025"
+                                   required
+                                   style="border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+                        </div>
+                        
+                        <div class="col-md-12">
+                            <label class="form-label" style="font-weight: 600; color: #475569; font-size: 13px;">Condition</label>
+                            <select name="condition" class="form-select" required style="border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;">
+                                <option value="">Select Condition</option>
+                                <option value="Excellent">Excellent</option>
+                                <option value="Good">Good</option>
+                                <option value="Fair">Fair</option>
+                                <option value="Poor">Poor</option>
+                                <option value="Damaged">Damaged</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-12">
+                            <label class="form-label" style="font-weight: 600; color: #475569; font-size: 13px;">Remarks</label>
+                            <textarea name="remarks" 
+                                      class="form-control" 
+                                      rows="3" 
+                                      placeholder="Enter your remarks or observations..."
+                                      style="border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px;"></textarea>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100 mt-3" style="padding: 12px; font-weight: 600; font-size: 15px;">
+                        <i class="fas fa-check me-2"></i>Save Check
+                    </button>
+                </form>
+                {% else %}
+                <div class="alert alert-warning" style="margin: 0; border-radius: 8px;">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    All copies are currently borrowed. Cannot perform check.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Check History Card -->
+        <div class="card">
+            <div class="card-body" style="padding: 24px;">
+                <h5 class="card-title mb-3" style="font-weight: 700; font-size: 18px; color: #1e293b;">
+                    <i class="fas fa-history text-primary me-2"></i>
+                    Check History ({{ checks|length }})
+                </h5>
+                
+                {% if checks %}
+                <div style="max-height: 500px; overflow-y: auto;">
+                    {% for check in checks %}
+                    <div class="check-history-item" style="border-left: 3px solid #4FB0D1; background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 12px;">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <span class="badge bg-info" style="padding: 4px 10px; font-size: 12px;">
+                                    {{ check.semester }}
+                                </span>
+                                <span class="badge bg-secondary" style="padding: 4px 10px; font-size: 12px;">
+                                    {{ check.school_year }}
+                                </span>
+                            </div>
+                            <small class="text-muted" style="font-size: 12px;">
+                                {{ check.check_date.strftime('%b %d, %Y %I:%M %p') }}
+                            </small>
+                        </div>
+                        
+                        <div class="mb-2">
+                            {% if check.condition == 'Excellent' %}
+                            <span class="badge bg-success" style="padding: 5px 12px; font-size: 12px;">
+                                <i class="fas fa-star me-1"></i>Excellent
+                            </span>
+                            {% elif check.condition == 'Good' %}
+                            <span class="badge bg-primary" style="padding: 5px 12px; font-size: 12px;">
+                                <i class="fas fa-check me-1"></i>Good
+                            </span>
+                            {% elif check.condition == 'Fair' %}
+                            <span class="badge bg-warning" style="padding: 5px 12px; font-size: 12px;">
+                                <i class="fas fa-minus me-1"></i>Fair
+                            </span>
+                            {% elif check.condition == 'Poor' %}
+                            <span class="badge bg-danger" style="padding: 5px 12px; font-size: 12px;">
+                                <i class="fas fa-exclamation me-1"></i>Poor
+                            </span>
+                            {% elif check.condition == 'Damaged' %}
+                            <span class="badge bg-dark" style="padding: 5px 12px; font-size: 12px;">
+                                <i class="fas fa-tools me-1"></i>Damaged
+                            </span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if check.remarks %}
+                        <p class="mb-2" style="font-size: 13px; color: #475569; line-height: 1.5;">
+                            <i class="fas fa-comment-alt me-1 text-muted"></i>{{ check.remarks }}
+                        </p>
+                        {% endif %}
+                        
+                        <small class="text-muted" style="font-size: 12px;">
+                            <i class="fas fa-user me-1"></i>{{ check.checker.name }}
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center" style="padding: 40px 20px;">
+                    <i class="fas fa-clipboard" style="font-size: 36px; color: #cbd5e1; margin-bottom: 12px;"></i>
+                    <p style="color: #94a3b8; margin: 0; font-size: 14px;">No check history available for this book.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .info-item {
+        margin-bottom: 16px;
+    }
+    
+    .info-item label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 6px;
+        display: block;
+    }
+    
+    .info-item .info-value {
+        font-size: 14px;
+        color: #1e293b;
+        font-weight: 500;
+    }
+    
+    .check-history-item {
+        transition: all 0.2s ease;
+    }
+    
+    .check-history-item:hover {
+        background: #f1f5f9 !important;
+        transform: translateX(4px);
+    }
+</style>
+
+{% endblock %}

@@ -91,3 +91,33 @@ def can_view_reports_required(f):
             return redirect(url_for('dashboard.index'))
         return f(*args, **kwargs)
     return decorated_function
+
+
+def role_required(roles):
+    """
+    Decorator for routes that require specific roles
+    Args:
+        roles: List of allowed role strings (e.g., ['admin', 'librarian'])
+    """
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not current_user.is_authenticated:
+                flash('Please log in to access this page.', 'error')
+                return redirect(url_for('auth.login'))
+            
+            # Normalize role to lowercase for comparison
+            user_role = current_user.role.lower() if hasattr(current_user, 'role') and current_user.role else None
+            
+            # Convert roles list to lowercase for case-insensitive comparison
+            allowed_roles = [r.lower() for r in roles]
+            
+            if user_role not in allowed_roles:
+                message = f'Access denied. This page requires one of these roles: {", ".join(roles)}.'
+                if _is_ajax(request):
+                    return jsonify({'success': False, 'message': message}), 403
+                flash(message, 'error')
+                return redirect(url_for('dashboard.index'))
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator

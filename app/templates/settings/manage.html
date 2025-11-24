@@ -1,0 +1,468 @@
+{% extends "base.html" %}
+
+{% block title %}System Settings - Library System{% endblock %}
+
+{% block content %}
+<style>
+    .settings-header {
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-600));
+        color: white;
+        padding: 2rem;
+        border-radius: var(--radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-lg);
+    }
+
+    .settings-header h2 {
+        font-size: 2rem;
+        font-weight: 700;
+        margin: 0;
+        color: white;
+    }
+
+    .settings-header p {
+        margin: 0.5rem 0 0 0;
+        opacity: 0.95;
+        font-size: 1rem;
+    }
+
+    .period-display-card {
+        background: linear-gradient(135deg, var(--primary-light), #ffffff);
+        border: 2px solid var(--primary-color);
+        border-radius: var(--radius-lg);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-md);
+    }
+
+    .period-display-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .period-box {
+        background: white;
+        border-radius: var(--radius-md);
+        padding: 1.5rem;
+        text-align: center;
+        box-shadow: var(--shadow-sm);
+        border: 1px solid var(--neutral-300);
+        transition: all 0.3s ease;
+    }
+
+    .period-box:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+    }
+
+    .period-box-icon {
+        font-size: 2.5rem;
+        color: var(--primary-color);
+        margin-bottom: 0.75rem;
+    }
+
+    .period-box-label {
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        letter-spacing: 0.5px;
+        margin-bottom: 0.5rem;
+    }
+
+    .period-box-value {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .update-info {
+        background: var(--neutral-100);
+        border-radius: var(--radius-sm);
+        padding: 1rem;
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+        text-align: center;
+    }
+
+    .settings-card {
+        background: white;
+        border-radius: var(--radius-lg);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-md);
+        border: 1px solid var(--neutral-200);
+    }
+
+    .settings-card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid var(--neutral-200);
+    }
+
+    .settings-card-header i {
+        font-size: 1.5rem;
+        color: var(--primary-color);
+    }
+
+    .settings-card-header h3 {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0;
+        color: var(--text-primary);
+    }
+
+    .warning-banner {
+        background: #fff3e0;
+        border-left: 4px solid #ff9800;
+        border-radius: var(--radius-md);
+        padding: 1.25rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .warning-banner i {
+        color: #ff9800;
+        margin-right: 0.5rem;
+    }
+
+    .form-label {
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+    }
+
+    .form-select, .form-control {
+        border-radius: var(--radius-md);
+        border: 2px solid var(--neutral-300);
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+    }
+
+    .form-select:focus, .form-control:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    .btn-update {
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-600));
+        border: none;
+        color: white;
+        padding: 1rem 2rem;
+        border-radius: var(--radius-md);
+        font-size: 1.1rem;
+        font-weight: 700;
+        transition: all 0.3s ease;
+        width: 100%;
+        box-shadow: var(--shadow-md);
+    }
+
+    .btn-update:hover {
+        background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(79, 176, 209, 0.4);
+        color: white;
+    }
+
+    .info-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .info-item {
+        background: var(--neutral-50);
+        border-left: 3px solid var(--primary-color);
+        padding: 1rem;
+        border-radius: var(--radius-sm);
+    }
+
+    .info-item strong {
+        color: var(--primary-color);
+        font-weight: 700;
+    }
+
+    .tips-box {
+        background: linear-gradient(135deg, var(--primary-light), #ffffff);
+        border: 1px solid var(--primary-color);
+        border-radius: var(--radius-md);
+        padding: 1.25rem;
+        margin-top: 1.5rem;
+    }
+
+    .tips-box i {
+        color: var(--primary-color);
+        margin-right: 0.5rem;
+    }
+</style>
+
+<div class="container-fluid px-4 py-3">
+    <!-- Header -->
+    <div class="settings-header">
+        <h2><i class="fas fa-cog me-3"></i>System Settings</h2>
+        <p>Manage academic periods and system configurations</p>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- Current Period Display -->
+            <div class="period-display-card">
+                <div class="period-display-grid">
+                    <div class="period-box">
+                        <div class="period-box-icon">
+                            <i class="fas fa-calendar-alt"></i>
+                        </div>
+                        <div class="period-box-label">Current Semester</div>
+                        <div class="period-box-value">{{ current_semester }}</div>
+                    </div>
+
+                    <div class="period-box">
+                        <div class="period-box-icon">
+                            <i class="fas fa-graduation-cap"></i>
+                        </div>
+                        <div class="period-box-label">School Year</div>
+                        <div class="period-box-value">{{ current_school_year }}</div>
+                    </div>
+                </div>
+
+                {% if semester_setting and semester_setting.updated_at %}
+                <div class="update-info">
+                    <i class="fas fa-clock me-2"></i>
+                    Last updated: <strong>{{ semester_setting.updated_at.strftime('%B %d, %Y at %I:%M %p') }}</strong>
+                    {% if semester_setting.updated_by %}
+                        by 
+                        {% if semester_setting.updated_by < 0 %}
+                            <strong>Admin</strong>
+                        {% else %}
+                            <strong>Staff ID {{ semester_setting.updated_by }}</strong>
+                        {% endif %}
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Update Form -->
+            <div class="settings-card">
+                <div class="settings-card-header">
+                    <i class="fas fa-edit"></i>
+                    <h3>Change Academic Period</h3>
+                </div>
+
+                <div class="warning-banner">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Important:</strong> Changing the academic period will reset sanctions for all students. 
+                    Students who were sanctioned in the previous period will start fresh in the new period.
+                </div>
+
+                <form id="updatePeriodForm" method="POST" action="{{ url_for('settings.update_academic_period') }}">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="semester" class="form-label">
+                                <i class="fas fa-calendar-alt me-1"></i> Semester <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="semester" name="semester" required>
+                                <option value="1st Semester" {% if current_semester == '1st Semester' %}selected{% endif %}>1st Semester</option>
+                                <option value="2nd Semester" {% if current_semester == '2nd Semester' %}selected{% endif %}>2nd Semester</option>
+                                <option value="Summer" {% if current_semester == 'Summer' %}selected{% endif %}>Summer</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="school_year" class="form-label">
+                                <i class="fas fa-graduation-cap me-1"></i> School Year <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="school_year" name="school_year" required>
+                                {% for sy in school_year_options %}
+                                <option value="{{ sy }}" {% if sy == current_school_year %}selected{% endif %}>{{ sy }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-update" id="updateBtn">
+                        <i class="fas fa-save me-2"></i> <span id="btnText">UPDATE ACADEMIC PERIOD</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Information Panel -->
+            <div class="settings-card">
+                <div class="settings-card-header">
+                    <i class="fas fa-info-circle"></i>
+                    <h3>How It Works</h3>
+                </div>
+
+                <h6 style="color: var(--text-primary); font-weight: 600; margin-bottom: 1rem;">About Academic Period Settings:</h6>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong><i class="fas fa-calendar-check me-2"></i>Semester Control:</strong>
+                        This setting determines the current academic semester for the entire library system.
+                    </div>
+                    <div class="info-item">
+                        <strong><i class="fas fa-sync-alt me-2"></i>Sanction Reset:</strong>
+                        When you change to a new semester, all students get a fresh start. Previous sanctions are cleared automatically.
+                    </div>
+                    <div class="info-item">
+                        <strong><i class="fas fa-graduation-cap me-2"></i>School Year:</strong>
+                        Combined with the semester, this defines the complete academic period (e.g., "1st Semester 2024-2025").
+                    </div>
+                    <div class="info-item">
+                        <strong><i class="fas fa-user-shield me-2"></i>Who Can Change:</strong>
+                        Only Admins, Librarians, and Assistant Librarians can modify these settings.
+                    </div>
+                </div>
+
+                <h6 style="color: var(--text-primary); font-weight: 600; margin: 1.5rem 0 1rem;">When to Update:</h6>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <i class="fas fa-arrow-right me-2" style="color: var(--primary-color);"></i>
+                        At the start of each new semester (typically January for 2nd Semester, June for 1st Semester)
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-arrow-right me-2" style="color: var(--primary-color);"></i>
+                        At the beginning of the school year
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-arrow-right me-2" style="color: var(--primary-color);"></i>
+                        When transitioning to or from a Summer term
+                    </div>
+                </div>
+
+                <div class="tips-box">
+                    <i class="fas fa-lightbulb"></i>
+                    <strong>Tip:</strong> Update this setting at the official start of each academic period as declared by your institution.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border: none; border-radius: var(--radius-lg); overflow: hidden;">
+            <div class="modal-body text-center" style="padding: 3rem 2rem;">
+                <div style="width: 80px; height: 80px; background: linear-gradient(135deg, var(--primary-color), var(--primary-600)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; box-shadow: 0 8px 24px rgba(79, 176, 209, 0.3);">
+                    <i class="fas fa-check" style="font-size: 2.5rem; color: white;"></i>
+                </div>
+                <h3 style="color: var(--text-primary); font-weight: 700; margin-bottom: 1rem;">Success!</h3>
+                <p id="successMessage" style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 0;">Academic period updated successfully</p>
+                <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--neutral-200);">
+                    <div class="row text-start">
+                        <div class="col-6">
+                            <div style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Semester</div>
+                            <div id="newSemester" style="font-weight: 700; color: var(--primary-color); font-size: 1.1rem;">-</div>
+                        </div>
+                        <div class="col-6">
+                            <div style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 0.25rem;">School Year</div>
+                            <div id="newSchoolYear" style="font-weight: 700; color: var(--primary-color); font-size: 1.1rem;">-</div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-update mt-4" data-bs-dismiss="modal" style="width: auto; padding: 0.75rem 2rem;">
+                    <i class="fas fa-check me-2"></i> Got It
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('updatePeriodForm');
+    const updateBtn = document.getElementById('updateBtn');
+    const btnText = document.getElementById('btnText');
+    const successModal = new bootstrap.Modal(document.getElementById('successModal'));
+    
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Disable button and show loading
+        updateBtn.disabled = true;
+        btnText.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
+        
+        // Get form data
+        const formData = new FormData(form);
+        
+        // Send AJAX request
+        fetch(form.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Update the displayed values in period boxes
+                document.querySelector('.period-box-value').textContent = data.semester;
+                document.querySelectorAll('.period-box-value')[1].textContent = data.school_year;
+                
+                // Update topbar if it exists
+                const topbarPeriod = document.querySelector('.topbar-period span');
+                if (topbarPeriod) {
+                    topbarPeriod.textContent = `S.Y ${data.school_year} - ${data.semester}`;
+                }
+                
+                // Update modal content
+                document.getElementById('successMessage').textContent = data.message;
+                document.getElementById('newSemester').textContent = data.semester;
+                document.getElementById('newSchoolYear').textContent = data.school_year;
+                
+                // Show success modal
+                successModal.show();
+                
+                // Update last updated info
+                const now = new Date();
+                const updateInfo = document.querySelector('.update-info');
+                if (updateInfo) {
+                    const formattedDate = now.toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true
+                    });
+                    updateInfo.innerHTML = '<i class="fas fa-clock me-2"></i>Last updated: <strong>' + formattedDate + '</strong> by <strong>Admin</strong>';
+                }
+                
+                // Broadcast update to other tabs/windows
+                localStorage.setItem('academicPeriodUpdate', JSON.stringify({
+                    semester: data.semester,
+                    school_year: data.school_year,
+                    timestamp: Date.now()
+                }));
+                
+                // Trigger storage event in current window (for open pages)
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'academicPeriodUpdate',
+                    newValue: JSON.stringify({
+                        semester: data.semester,
+                        school_year: data.school_year,
+                        timestamp: Date.now()
+                    })
+                }));
+            } else {
+                alert('Error: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while updating. Please try again.');
+        })
+        .finally(() => {
+            // Re-enable button
+            updateBtn.disabled = false;
+            btnText.innerHTML = 'UPDATE ACADEMIC PERIOD';
+        });
+    });
+});
+</script>
+
+{% endblock %}

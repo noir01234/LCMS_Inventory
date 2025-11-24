@@ -1,0 +1,296 @@
+{% extends "inventory/base.html" %}
+
+{% block title %}Dashboard - Inventory System{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}Complete overview of your library inventory system{% endblock %}
+
+{% block header_actions %}
+<button class="header-btn header-btn-primary" onclick="window.location.href='{{ url_for('books.list_books') }}'">
+    <i class="fas fa-plus"></i>
+    Add New Book
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Stats Cards Row -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-card-primary">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="stat-card-title">Total Books</div>
+                    <div class="stat-card-value">{{ '{:,}'.format(total_books) }}</div>
+                </div>
+                <div style="width: 48px; height: 48px; background: rgba(79, 176, 209, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-book" style="font-size: 24px; color: var(--primary-color);"></i>
+                </div>
+            </div>
+            <div class="stat-card-footer">
+                <i class="fas fa-check-circle"></i>
+                Active items in inventory
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-card-success">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="stat-card-title">Total Value</div>
+                    <div class="stat-card-value">₱{{ '{:,.2f}'.format(total_value) }}</div>
+                </div>
+                <div style="width: 48px; height: 48px; background: rgba(16, 185, 129, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-money-bill-wave" style="font-size: 24px; color: #10b981;"></i>
+                </div>
+            </div>
+            <div class="stat-card-footer">
+                <i class="fas fa-wallet"></i>
+                Total inventory worth
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-card-warning">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="stat-card-title">Low Stock</div>
+                    <div class="stat-card-value">{{ low_stock }}</div>
+                </div>
+                <div style="width: 48px; height: 48px; background: rgba(245, 158, 11, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 24px; color: #f59e0b;"></i>
+                </div>
+            </div>
+            <div class="stat-card-footer">
+                <i class="fas fa-arrow-down"></i>
+                Items below 5 units
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card stat-card-info">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="stat-card-title">New This Month</div>
+                    <div class="stat-card-value">{{ new_this_month }}</div>
+                </div>
+                <div style="width: 48px; height: 48px; background: rgba(59, 130, 246, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-calendar-plus" style="font-size: 24px; color: #3b82f6;"></i>
+                </div>
+            </div>
+            <div class="stat-card-footer">
+                <i class="fas fa-plus-circle"></i>
+                Recent acquisitions
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-body" style="padding: 1.5rem;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 style="font-weight: 700; font-size: 18px; color: var(--text-primary); margin: 0;">
+                            <i class="fas fa-chart-bar text-primary me-2"></i>Category Distribution
+                        </h5>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Book count by category</p>
+                    </div>
+                </div>
+                <div style="position: relative; height: 350px;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-body" style="padding: 1.5rem;">
+                <div class="mb-3">
+                    <h5 style="font-weight: 700; font-size: 18px; color: var(--text-primary); margin: 0;">
+                        <i class="fas fa-chart-pie text-primary me-2"></i>Stock Status
+                    </h5>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin: 0;">Available vs Low Stock</p>
+                </div>
+                <div style="position: relative; height: 300px;">
+                    <canvas id="stockChart"></canvas>
+                </div>
+                <div class="mt-3" style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <div style="width: 12px; height: 12px; background: #10b981; border-radius: 3px;"></div>
+                        <span style="font-size: 13px; color: var(--text-secondary);">Normal Stock</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <div style="width: 12px; height: 12px; background: #f59e0b; border-radius: 3px;"></div>
+                        <span style="font-size: 13px; color: var(--text-secondary);">Low Stock</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity & Top Categories Row -->
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-body" style="padding: 1.5rem;">
+                <h5 style="font-weight: 700; font-size: 18px; color: var(--text-primary); margin-bottom: 1rem;">
+                    <i class="fas fa-history text-primary me-2"></i>Recent Inventory Checks
+                </h5>
+                <div style="max-height: 350px; overflow-y: auto;">
+                    {% if recent_checks %}
+                        {% for check in recent_checks %}
+                        <div style="padding: 1rem; background: var(--neutral-50); border-radius: 8px; margin-bottom: 0.75rem; border-left: 3px solid var(--primary-color);">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h6 style="font-weight: 600; font-size: 14px; color: var(--text-primary); margin: 0;">
+                                        {{ check.book.title if check.book else 'Unknown Book' }}
+                                    </h6>
+                                    <small style="color: var(--text-secondary);">
+                                        <i class="fas fa-hashtag"></i> {{ check.book_id }}
+                                    </small>
+                                </div>
+                                <span class="badge" style="background: var(--primary-light); color: var(--primary-700); font-size: 11px;">
+                                    {{ check.semester }}
+                                </span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small style="color: var(--text-secondary);">
+                                    <i class="fas fa-user"></i> {{ check.checker.username if check.checker else 'Unknown' }}
+                                </small>
+                                <small style="color: var(--text-secondary);">
+                                    <i class="fas fa-clock"></i> {{ check.check_date.strftime('%b %d, %Y %I:%M %p') }}
+                                </small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center" style="padding: 3rem 1rem;">
+                            <i class="fas fa-clipboard-list" style="font-size: 48px; color: var(--neutral-300); margin-bottom: 1rem;"></i>
+                            <p style="color: var(--text-secondary); margin: 0;">No inventory checks yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-body" style="padding: 1.5rem;">
+                <h5 style="font-weight: 700; font-size: 18px; color: var(--text-primary); margin-bottom: 1rem;">
+                    <i class="fas fa-star text-primary me-2"></i>Top Categories
+                </h5>
+                <div style="max-height: 350px; overflow-y: auto;">
+                    {% for category in top_categories %}
+                    <div style="padding: 1rem; background: var(--neutral-50); border-radius: 8px; margin-bottom: 0.75rem;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <h6 style="font-weight: 600; font-size: 14px; color: var(--text-primary); margin: 0;">
+                                    {{ category.name }}
+                                </h6>
+                            </div>
+                            <span style="font-weight: 700; font-size: 18px; color: var(--primary-color);">
+                                {{ category.book_count }}
+                            </span>
+                        </div>
+                        <div class="progress" style="height: 8px; background: var(--neutral-200); border-radius: 4px;">
+                            <div class="progress-bar" style="width: {{ (category.book_count / total_books * 100) if total_books > 0 else 0 }}%; background: linear-gradient(90deg, var(--primary-color), var(--primary-600)); border-radius: 4px;"></div>
+                        </div>
+                        <small style="color: var(--text-secondary); font-size: 12px;">
+                            {{ '%.1f' % ((category.book_count / total_books * 100) if total_books > 0 else 0) }}% of total inventory
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Category Distribution Chart
+    const categoryCtx = document.getElementById('categoryChart');
+    if (categoryCtx) {
+        new Chart(categoryCtx, {
+            type: 'bar',
+            data: {
+                labels: [{% for cat in category_stats %}'{{ cat.name }}',{% endfor %}],
+                datasets: [{
+                    label: 'Books',
+                    data: [{% for cat in category_stats %}{{ cat.total_qty or 0 }},{% endfor %}],
+                    backgroundColor: 'rgba(79, 176, 209, 0.8)',
+                    borderColor: 'rgba(79, 176, 209, 1)',
+                    borderWidth: 2,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                        titleColor: '#fff',
+                        bodyColor: '#fff',
+                        padding: 12,
+                        borderRadius: 8,
+                        displayColors: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0, 0, 0, 0.05)' },
+                        ticks: { color: '#64748b', font: { size: 12 } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b', font: { size: 12 } }
+                    }
+                }
+            }
+        });
+    }
+    
+    // Stock Status Chart
+    const stockCtx = document.getElementById('stockChart');
+    if (stockCtx) {
+        new Chart(stockCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Normal Stock', 'Low Stock'],
+                datasets: [{
+                    data: [{{ total_books - low_stock }}, {{ low_stock }}],
+                    backgroundColor: ['#10b981', '#f59e0b'],
+                    borderWidth: 0,
+                    cutout: '70%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                        titleColor: '#fff',
+                        bodyColor: '#fff',
+                        padding: 12,
+                        borderRadius: 8
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+
+{% endblock %}

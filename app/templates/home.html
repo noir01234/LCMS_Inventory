@@ -3,23 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>System Portal - Choose Your System</title>
+    <title>System Portal - LCMS</title>
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <style>
         :root {
-            --primary-blue: #2563eb;
-            --primary-dark: #1d4ed8;
-            --secondary-purple: #8b5cf6;
-            --accent-cyan: #06b6d4;
-            --accent-orange: #f97316;
-            --gradient-bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --accent: #4FB0D1;
+            --accent-dark: #3a9ab8;
+            --accent-muted: #a3dbe8;
+            --gray-25: #f8fafc;
+            --gray-50: #f4f6fb;
+            --gray-100: #e7edf5;
+            --gray-200: #d8e3ee;
+            --gray-400: #94a3b8;
+            --gray-500: #64748b;
+            --gray-700: #1f2937;
         }
 
         * {
@@ -30,317 +34,298 @@
 
         body {
             font-family: 'Inter', sans-serif;
-            background: var(--gradient-bg);
+            background: linear-gradient(160deg, var(--gray-50), #eef2f7);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
             overflow: hidden;
+            color: var(--gray-700);
         }
 
-        /* Animated background */
         body::before,
         body::after {
             content: '';
             position: absolute;
+            width: 420px;
+            height: 420px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.1);
-            animation: float 10s ease-in-out infinite;
+            background: radial-gradient(circle, rgba(79, 176, 209, 0.22), transparent 65%);
+            filter: blur(6px);
+            animation: drift 16s ease-in-out infinite;
         }
 
         body::before {
-            width: 700px;
-            height: 700px;
-            top: -350px;
-            right: -350px;
+            top: -180px;
+            /* reduced offset to avoid causing horizontal overflow on narrow viewports */
+            right: -60px;
         }
 
         body::after {
-            width: 500px;
-            height: 500px;
-            bottom: -250px;
-            left: -250px;
-            animation-delay: -5s;
+            bottom: -200px;
+            left: -140px;
+            animation-delay: -8s;
         }
 
-        @keyframes float {
-            0%, 100% { transform: translate(0, 0) rotate(0deg); }
-            50% { transform: translate(40px, 40px) rotate(180deg); }
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(25px, 35px) scale(1.05); }
         }
 
         .portal-container {
             max-width: 1200px;
-            width: 95%;
-            padding: 0 20px;
+            width: 94%;
+            padding: 2.5rem 1.5rem 3rem;
             position: relative;
             z-index: 2;
         }
 
         .portal-header {
             text-align: center;
-            color: white;
-            margin-bottom: 4rem;
-            animation: fadeInDown 0.8s ease;
-        }
-
-        @keyframes fadeInDown {
-            from {
-                opacity: 0;
-                transform: translateY(-30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            margin-bottom: 3rem;
         }
 
         .portal-logo {
-            width: 100px;
-            height: 100px;
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 25px;
+            width: 68px;
+            height: 68px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            border-radius: 16px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 1.5rem;
-            font-size: 3rem;
-            backdrop-filter: blur(10px);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
+            margin: 0 auto 1rem;
+            font-size: 2rem;
+            color: #ffffff;
+            box-shadow: 0 8px 20px rgba(79, 176, 209, 0.25);
         }
 
         .portal-header h1 {
-            font-size: 3.5rem;
-            font-weight: 900;
-            margin-bottom: 1rem;
-            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--gray-700);
         }
 
         .portal-header p {
-            font-size: 1.25rem;
-            opacity: 0.95;
-            font-weight: 400;
+            font-size: 1rem;
+            color: var(--gray-500);
         }
 
         .systems-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
-            gap: 2.5rem;
-            margin-bottom: 3rem;
-        }
-
-        .system-card {
-            background: rgba(255, 255, 255, 0.98);
-            border-radius: 30px;
-            padding: 3rem;
-            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            backdrop-filter: blur(20px);
-            transition: all 0.4s ease;
-            text-align: center;
-            position: relative;
-            overflow: hidden;
-            animation: fadeInUp 0.8s ease;
-            animation-fill-mode: both;
-        }
-
-        .system-card:nth-child(1) {
-            animation-delay: 0.2s;
-        }
-
-        .system-card:nth-child(2) {
-            animation-delay: 0.4s;
-        }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .system-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 6px;
-            background: linear-gradient(90deg, var(--primary-blue), var(--secondary-purple));
-        }
-
-        .system-card.inventory::before {
-            background: linear-gradient(90deg, var(--accent-orange), var(--accent-cyan));
-        }
-
-        .system-card:hover {
-            transform: translateY(-15px);
-            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.3);
-        }
-
-        .system-icon {
-            width: 120px;
-            height: 120px;
-            margin: 0 auto 2rem;
-            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
-            border-radius: 25px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 4rem;
-            color: white;
-            box-shadow: 0 15px 35px rgba(37, 99, 235, 0.4);
-            transition: all 0.3s ease;
-        }
-
-        .system-card.inventory .system-icon {
-            background: linear-gradient(135deg, var(--accent-orange), var(--accent-cyan));
-            box-shadow: 0 15px 35px rgba(249, 115, 22, 0.4);
-        }
-
-        .system-card:hover .system-icon {
-            transform: scale(1.1) rotate(5deg);
-        }
-
-        .system-card h2 {
-            font-size: 2rem;
-            font-weight: 800;
-            color: #1f2937;
-            margin-bottom: 1rem;
-        }
-
-        .system-card p {
-            color: #6b7280;
-            font-size: 1rem;
-            line-height: 1.6;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
             margin-bottom: 2rem;
         }
 
-        .system-features {
-            list-style: none;
-            padding: 0;
-            margin-bottom: 2.5rem;
-            text-align: left;
-        }
-
-        .system-features li {
-            padding: 0.75rem 0;
-            color: #374151;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            font-size: 0.95rem;
-        }
-
-        .system-features i {
-            color: var(--primary-blue);
-            font-size: 1rem;
-        }
-
-        .system-card.inventory .system-features i {
-            color: var(--accent-orange);
-        }
-
-        .btn-system {
-            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
-            color: white;
-            border: none;
-            border-radius: 15px;
-            padding: 1rem 2.5rem;
-            font-size: 1.1rem;
-            font-weight: 700;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.75rem;
+        .system-card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid var(--gray-200);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            position: relative;
+            overflow: hidden;
             transition: all 0.3s ease;
-            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.3);
-            cursor: pointer;
         }
 
-        .btn-system:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 15px 35px rgba(37, 99, 235, 0.4);
-            color: white;
-        }
-
-        .system-card.inventory .btn-system {
-            background: linear-gradient(135deg, var(--accent-orange), var(--accent-cyan));
-            box-shadow: 0 10px 25px rgba(249, 115, 22, 0.3);
-        }
-
-        .system-card.inventory .btn-system:hover {
-            box-shadow: 0 15px 35px rgba(249, 115, 22, 0.4);
-        }
-
-        .btn-system i {
-            font-size: 1.25rem;
+        .system-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            border-color: var(--accent);
         }
 
         .system-badge {
             position: absolute;
             top: 20px;
             right: 20px;
-            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-purple));
-            color: white;
-            padding: 0.5rem 1rem;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            font-weight: 700;
+            padding: 0.35rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
 
-        .system-card.inventory .system-badge {
-            background: linear-gradient(135deg, var(--accent-orange), var(--accent-cyan));
+        .system-badge.active {
+            background: #e8f7fb;
+            color: var(--accent-dark);
+        }
+
+        .system-badge.coming-soon {
+            background: var(--gray-100);
+            color: var(--gray-600);
+        }
+
+        .system-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 1.25rem;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(79, 176, 209, 0.3);
+        }
+
+        .system-card.inventory .system-icon {
+            background: linear-gradient(135deg, #6b7280, #4b5563);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .system-card h2 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--gray-700);
+            margin-bottom: 0.75rem;
+            text-align: center;
+        }
+
+        .system-card p {
+            color: var(--gray-500);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .system-features {
+            list-style: none;
+            padding: 0;
+            margin-bottom: 1.75rem;
+            text-align: left;
+        }
+
+        .system-features li {
+            padding: 0.5rem 0;
+            color: var(--gray-600);
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+            font-size: 0.875rem;
+        }
+
+        .system-features i {
+            color: var(--accent);
+            font-size: 0.75rem;
+        }
+
+        .btn-system {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0.75rem 1.75rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .btn-system:hover {
+            background: var(--accent-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(79, 176, 209, 0.3);
+        }
+
+        .sanctions-section {
+            background: linear-gradient(135deg, rgba(79, 176, 209, 0.05), rgba(79, 176, 209, 0.02));
+            border: 2px solid var(--accent);
+            border-radius: 16px;
+            padding: 2.5rem;
+            text-align: center;
+            box-shadow: 0 4px 16px rgba(79, 176, 209, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        .sanctions-section:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 32px rgba(79, 176, 209, 0.25);
+            border-color: var(--accent-dark);
+        }
+
+        .sanctions-section h3 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--gray-700);
+            margin-bottom: 0.5rem;
+        }
+
+        .sanctions-section p {
+            color: var(--gray-500);
+            font-size: 0.95rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .btn-sanctions {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 2.5rem;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #ffffff;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            font-size: 1rem;
+            box-shadow: 0 4px 12px rgba(79, 176, 209, 0.3);
+        }
+
+        .btn-sanctions:hover {
+            background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(79, 176, 209, 0.4);
+        }
+
+        .portal-cta {
+            text-align: center;
+            margin-top: 1rem;
+        }
+
+        .portal-cta small {
+            display: block;
+            margin-top: 0.6rem;
+            color: var(--gray-500);
+            font-size: 0.85rem;
         }
 
         .footer-note {
             text-align: center;
-            color: white;
-            opacity: 0.9;
-            font-size: 0.95rem;
-            animation: fadeIn 1s ease 0.6s both;
+            color: var(--gray-500);
+            font-size: 0.9rem;
+            margin-top: 1.8rem;
         }
 
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        .footer-note i {
-            margin-right: 0.5rem;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .portal-header h1 {
-                font-size: 2.5rem;
-            }
-
+        @media (max-width: 1024px) {
             .systems-grid {
                 grid-template-columns: 1fr;
-                gap: 2rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .portal-header h1 {
+                font-size: 2rem;
             }
 
             .system-card {
-                padding: 2.5rem 2rem;
+                padding: 1.5rem;
             }
 
-            .system-icon {
-                width: 100px;
-                height: 100px;
-                font-size: 3rem;
+            .portal-container {
+                width: 96%;
+                padding: 2rem 1rem;
             }
         }
     </style>
@@ -360,7 +345,7 @@
         <div class="systems-grid">
             <!-- LCMS Card -->
             <div class="system-card lcms">
-                <span class="system-badge">Active</span>
+                <span class="system-badge active">Active</span>
                 <div class="system-icon">
                     <i class="fas fa-book-open"></i>
                 </div>
@@ -387,14 +372,48 @@
                 </ul>
 
                 <a href="{{ url_for('auth.login') }}" class="btn-system">
-                    <i class="fas fa-arrow-right"></i>
                     <span>Access Library System</span>
+                    <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+
+            <!-- Student Public Portal Card -->
+            <div class="system-card lcms">
+                <span class="system-badge active">Public</span>
+                <div class="system-icon">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <h2>Student Portal</h2>
+                <p>Public portal for students to check sanctions, browse books, and view attendance</p>
+                
+                <ul class="system-features">
+                    <li>
+                        <i class="fas fa-check-circle"></i>
+                        <span>Check sanctions & penalties</span>
+                    </li>
+                    <li>
+                        <i class="fas fa-check-circle"></i>
+                        <span>Browse available books</span>
+                    </li>
+                    <li>
+                        <i class="fas fa-check-circle"></i>
+                        <span>View event attendance</span>
+                    </li>
+                    <li>
+                        <i class="fas fa-check-circle"></i>
+                        <span>No login required</span>
+                    </li>
+                </ul>
+
+                <a href="{{ url_for('students.public_sanctions_portal') }}" class="btn-system">
+                    <span>Access Student Portal</span>
+                    <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
 
             <!-- Inventory System Card -->
-            <div class="system-card inventory">
-                <span class="system-badge">Coming Soon</span>
+            <div class="system-card lcms">
+                <span class="system-badge active">Active</span>
                 <div class="system-icon">
                     <i class="fas fa-boxes"></i>
                 </div>
@@ -420,16 +439,16 @@
                     </li>
                 </ul>
 
-                <a href="#" class="btn-system" onclick="alert('Inventory System is coming soon!'); return false;">
-                    <i class="fas fa-lock"></i>
-                    <span>Coming Soon</span>
+                <a href="{{ url_for('inventory.dashboard') }}" class="btn-system">
+                    <span>Access Inventory System</span>
+                    <i class="fas fa-arrow-right"></i>
                 </a>
             </div>
         </div>
 
         <!-- Footer Note -->
         <div class="footer-note">
-            <i class="fas fa-shield-alt"></i>
+            <i class="fas fa-shield-alt me-2"></i>
             Secure access for authorized personnel only
         </div>
     </div>

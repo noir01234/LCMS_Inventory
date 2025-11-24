@@ -1,0 +1,479 @@
+{% extends "inventory/base.html" %}
+
+{% block title %}Book Check History{% endblock %}
+{% block page_title %}Book Check History{% endblock %}
+{% block page_subtitle %}List of books checked in {{ current_semester }} | {{ current_school_year }}{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card" style="border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-radius: 16px; overflow: hidden; transition: all 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(16,185,129,0.25)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'">
+            <div class="card-body" style="padding: 28px; background: white;">
+                <div class="d-flex align-items-center">
+                    <div style="width: 64px; height: 64px; background: #10b981; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-right: 18px; box-shadow: 0 8px 20px rgba(16,185,129,0.35);">
+                        <i class="fas fa-clipboard-check" style="color: white; font-size: 28px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; color: #64748b; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">BOOKS CHECKED</div>
+                        <div id="booksChecked" style="font-size: 32px; font-weight: 800; color: #1e293b; line-height: 1;">{{ total_books_checked }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card" style="border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-radius: 16px; overflow: hidden; transition: all 0.3s;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(79,176,209,0.25)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'">
+            <div class="card-body" style="padding: 28px; background: white;">
+                <div class="d-flex align-items-center">
+                    <div style="width: 64px; height: 64px; background: #4FB0D1; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-right: 18px; box-shadow: 0 8px 20px rgba(79,176,209,0.35);">
+                        <i class="fas fa-books" style="color: white; font-size: 28px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; color: #64748b; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">TOTAL BOOKS</div>
+                        <div id="totalBooks" style="font-size: 32px; font-weight: 800; color: #1e293b; line-height: 1;">{{ total_books }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card" style="border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-radius: 16px; overflow: hidden; transition: all 0.3s; cursor: pointer;"
+             onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 8px 24px rgba(245,158,11,0.25)'"
+             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.08)'"
+             onclick="showLeftToCheckModal()">
+            <div class="card-body" style="padding: 28px; background: white;">
+                <div class="d-flex align-items-center">
+                    <div style="width: 64px; height: 64px; background: #f59e0b; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-right: 18px; box-shadow: 0 8px 20px rgba(245,158,11,0.35);">
+                        <i class="fas fa-tasks" style="color: white; font-size: 28px;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; color: #64748b; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">LEFT TO CHECK</div>
+                        <div id="booksLeft" style="font-size: 32px; font-weight: 800; color: #1e293b; line-height: 1;">{{ books_left_to_check }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Left to Check Modal -->
+<div class="modal fade" id="leftToCheckModal" tabindex="-1" aria-labelledby="leftToCheckModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="border: none; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);">
+            <div class="modal-header" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 24px 28px; border: none;">
+                <h5 class="modal-title" id="leftToCheckModalLabel" style="color: white; font-weight: 700; font-size: 18px; display: flex; align-items: center;">
+                    <i class="fas fa-tasks me-2"></i>Books Left to Check
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding: 28px; max-height: 500px;">
+                <div id="leftToCheckContent">
+                    <div class="text-center py-5">
+                        <i class="fas fa-spinner fa-spin fa-3x text-warning"></i>
+                        <p class="mt-3 text-muted">Loading books...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="background: #f8fafc; padding: 16px 28px; border: none;">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="border-radius: 8px; padding: 10px 20px; font-weight: 600;">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4" style="border: none; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border-radius: 16px; overflow: hidden;">
+    <div style="background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); padding: 16px 28px; border-bottom: 3px solid #2c8fa0;">
+        <h6 style="color: white; font-weight: 700; font-size: 14px; margin: 0; display: flex; align-items: center;">
+            <i class="fas fa-filter me-2"></i>Filter Books
+        </h6>
+    </div>
+    <div class="card-body" style="padding: 28px; background: linear-gradient(to bottom, #fafbfc 0%, #ffffff 100%);">
+        <form method="GET" action="{{ url_for('inventory.stock_management') }}" id="filterForm">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px;">
+                        <i class="fas fa-search me-2" style="color: #4FB0D1;"></i>Search Books
+                    </label>
+                    <input type="text" name="search" id="searchInput" class="form-control" placeholder="Title, Author, or Accession #..." value="{{ search }}" 
+                        style="border: 2px solid #e8f7fb; border-radius: 10px; padding: 10px 14px; font-size: 13px; transition: all 0.3s;"
+                        onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                        onblur="this.style.borderColor='#e8f7fb'; this.style.boxShadow='none'">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px;">
+                        <i class="fas fa-filter me-2" style="color: #4FB0D1;"></i>Category
+                    </label>
+                    <select name="category" id="categoryFilter" class="form-select" 
+                        style="border: 2px solid #e8f7fb; border-radius: 10px; padding: 10px 14px; font-size: 13px; transition: all 0.3s;"
+                        onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                        onblur="this.style.borderColor='#e8f7fb'; this.style.boxShadow='none'">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.category_id }}" {% if selected_category == cat.category_id %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px;">
+                        <i class="fas fa-calendar me-2" style="color: #4FB0D1;"></i>Semester
+                    </label>
+                    <select name="semester" id="semesterFilter" class="form-select" 
+                        style="border: 2px solid #e8f7fb; border-radius: 10px; padding: 10px 14px; font-size: 13px; transition: all 0.3s;"
+                        onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                        onblur="this.style.borderColor='#e8f7fb'; this.style.boxShadow='none'">
+                        <option value="1st Semester" {% if current_semester == '1st Semester' %}selected{% endif %}>1st Semester</option>
+                        <option value="2nd Semester" {% if current_semester == '2nd Semester' %}selected{% endif %}>2nd Semester</option>
+                        <option value="Summer" {% if current_semester == 'Summer' %}selected{% endif %}>Summer</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-weight: 600; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px;">
+                        <i class="fas fa-graduation-cap me-2" style="color: #4FB0D1;"></i>School Year
+                    </label>
+                    <input type="text" name="school_year" id="schoolYearFilter" class="form-control" placeholder="2024-2025" value="{{ current_school_year }}" 
+                        style="border: 2px solid #e8f7fb; border-radius: 10px; padding: 10px 14px; font-size: 13px; transition: all 0.3s;"
+                        onfocus="this.style.borderColor='#4FB0D1'; this.style.boxShadow='0 0 0 3px rgba(79,176,209,0.1)'"
+                        onblur="this.style.borderColor='#e8f7fb'; this.style.boxShadow='none'">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100" 
+                        style="height: 46px; font-weight: 600; background: linear-gradient(135deg, #4FB0D1 0%, #39a3bf 100%); border: none; border-radius: 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79,176,209,0.3); transition: all 0.3s;"
+                        onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 16px rgba(79,176,209,0.4)'"
+                        onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(79,176,209,0.3)'">
+                        <i class="fas fa-search me-2"></i>Filter
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Books List -->
+<div id="booksTableContainer">
+<div class="card" style="border: none; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-radius: 8px; overflow: hidden;">
+    <div class="card-body" style="padding: 0;">
+        {% if books_data.items %}
+        <div class="table-responsive">
+            <table class="table mb-0" style="border-collapse: collapse;">
+                <thead style="background: #f8fafc; border-bottom: 2px solid #e2e8f0;">
+                    <tr>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Accession #</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Title & Author</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Category</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Status</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Checked By</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none;">Date</th>
+                        <th style="padding: 14px 20px; font-weight: 600; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; border: none; text-align: center;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in books_data.items %}
+                    {% set book = item[0] %}
+                    {% set last_check = item[1] %}
+                    {% set check_count = item[2] %}
+                    {% set latest_check = book.inventory_checks|selectattr('semester', 'equalto', current_semester)|selectattr('school_year', 'equalto', current_school_year)|list|sort(attribute='check_date', reverse=True)|first %}
+                    <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.2s;" onmouseover="this.style.background='#fafbfc'" onmouseout="this.style.background='white'">
+                        <td style="padding: 16px 20px; border: none;">
+                            <span style="font-family: monospace; font-weight: 600; color: #334155; font-size: 13px;">{{ book.book_id }}</span>
+                        </td>
+                        <td style="padding: 16px 20px; border: none;">
+                            <div style="font-weight: 600; color: #1e293b; font-size: 14px; margin-bottom: 3px;">{{ book.title }}</div>
+                            <div style="font-size: 12px; color: #64748b;">{{ book.author }}</div>
+                        </td>
+                        <td style="padding: 16px 20px; border: none;">
+                            <span style="background: #e0f2fe; color: #075985; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500;">
+                                {{ book.category.name if book.category else 'Uncategorized' }}
+                            </span>
+                        </td>
+                        <td style="padding: 16px 20px; border: none;">
+                            {% if latest_check %}
+                                {% if latest_check.condition == 'Available' %}
+                                <span style="background: #dcfce7; color: #166534; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500;">
+                                    Available
+                                </span>
+                                {% elif latest_check.condition == 'Borrowed' %}
+                                <span style="background: #fee2e2; color: #991b1b; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500;">
+                                    Borrowed
+                                </span>
+                                {% elif latest_check.condition == 'Missing' %}
+                                <span style="background: #fef3c7; color: #92400e; font-size: 11px; padding: 4px 10px; border-radius: 4px; font-weight: 500;">
+                                    Missing
+                                </span>
+                                {% endif %}
+                            {% else %}
+                            <span style="color: #cbd5e1; font-size: 12px;">—</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 16px 20px; border: none;">
+                            {% if latest_check %}
+                            <div style="font-size: 13px; color: #334155; font-weight: 500;">{{ latest_check.checker_name }}</div>
+                            <div style="font-size: 11px; color: #94a3b8;">{{ check_count }} check{{ 's' if check_count != 1 else '' }}</div>
+                            {% else %}
+                            <span style="color: #cbd5e1; font-size: 12px;">—</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 16px 20px; border: none;">
+                            <div style="font-size: 12px; color: #64748b;">{{ last_check.strftime('%b %d, %Y') if last_check else '—' }}</div>
+                            {% if latest_check %}
+                            <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
+                                {{ latest_check.semester }} Sem, {{ latest_check.school_year }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 16px 20px; border: none; text-align: center;">
+                            <a href="{{ url_for('inventory.inventory_check') }}?search={{ book.book_id }}" 
+                               class="btn btn-sm btn-primary" 
+                               style="padding: 6px 14px; font-size: 12px; font-weight: 500;">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if books_data.pages > 1 %}
+        <div class="d-flex justify-content-between align-items-center" style="padding: 20px 24px; border-top: 1px solid #e2e8f0;">
+            <div style="font-size: 13px; color: #64748b;">
+                Showing {{ books_data.total }} book{{ 's' if books_data.total != 1 else '' }} checked
+            </div>
+            <nav>
+                <ul class="pagination mb-0">
+                    {% if books_data.has_prev %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('inventory.stock_management', page=books_data.prev_num, search=search, category=selected_category) }}" style="border-radius: 6px; margin: 0 2px;">Previous</a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for page_num in books_data.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+                        {% if page_num %}
+                            {% if page_num == books_data.page %}
+                            <li class="page-item active">
+                                <span class="page-link" style="background: linear-gradient(135deg, #4FB0D1 0%, #3d94b3 100%); border: none; border-radius: 6px; margin: 0 2px;">{{ page_num }}</span>
+                            </li>
+                            {% else %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('inventory.stock_management', page=page_num, search=search, category=selected_category) }}" style="border-radius: 6px; margin: 0 2px;">{{ page_num }}</a>
+                            </li>
+                            {% endif %}
+                        {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link" style="border-radius: 6px; margin: 0 2px;">...</span>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if books_data.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('inventory.stock_management', page=books_data.next_num, search=search, category=selected_category) }}" style="border-radius: 6px; margin: 0 2px;">Next</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center" style="padding: 80px 24px;">
+            <i class="fas fa-clipboard-list" style="font-size: 64px; color: #cbd5e1; margin-bottom: 16px;"></i>
+            <h5 style="color: #64748b; font-weight: 600; margin-bottom: 8px;">No Books Checked Yet</h5>
+            <p style="color: #94a3b8; margin: 0;">
+                {% if search or selected_category %}
+                No books found matching your filters.
+                <a href="{{ url_for('inventory.stock_management') }}" style="color: #4FB0D1;">Clear filters</a>
+                {% else %}
+                No books have been checked in {{ current_semester }}, {{ current_school_year }}.<br>
+                <small>Start checking books in the <a href="{{ url_for('inventory.inventory_check') }}" style="color: #4FB0D1;">Inventory Check</a> page.</small>
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+</div><!-- End of booksTableContainer -->
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterForm = document.getElementById('filterForm');
+    const searchInput = document.getElementById('searchInput');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const semesterFilter = document.getElementById('semesterFilter');
+    const schoolYearFilter = document.getElementById('schoolYearFilter');
+    const tableContainer = document.getElementById('booksTableContainer');
+    
+    // Handle form submission via AJAX
+    if (filterForm) {
+        filterForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            loadBooks();
+            return false;
+        });
+        
+        // Auto-filter on change
+        [categoryFilter, semesterFilter, schoolYearFilter].forEach(filter => {
+            if (filter) {
+                filter.addEventListener('change', function() {
+                    loadBooks();
+                });
+            }
+        });
+    }
+    
+    function loadBooks(page = 1) {
+        const params = new URLSearchParams();
+        if (searchInput.value) params.append('search', searchInput.value);
+        if (categoryFilter.value) params.append('category', categoryFilter.value);
+        if (semesterFilter.value) params.append('semester', semesterFilter.value);
+        if (schoolYearFilter.value) params.append('school_year', schoolYearFilter.value);
+        params.append('page', page);
+        
+        // Show loading
+        tableContainer.innerHTML = '<div class="card"><div class="card-body text-center py-5"><i class="fas fa-spinner fa-spin fa-3x text-muted"></i><p class="mt-3 text-muted">Loading...</p></div></div>';
+        
+        // Fetch data
+        fetch(`{{ url_for('inventory.stock_management') }}?${params.toString()}`)
+            .then(response => response.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                // Update table
+                const newTable = doc.getElementById('booksTableContainer');
+                if (newTable) {
+                    tableContainer.innerHTML = newTable.innerHTML;
+                }
+                
+                // Update stats
+                const booksChecked = doc.getElementById('booksChecked');
+                const totalBooks = doc.getElementById('totalBooks');
+                const booksLeft = doc.getElementById('booksLeft');
+                
+                if (booksChecked) document.getElementById('booksChecked').textContent = booksChecked.textContent;
+                if (totalBooks) document.getElementById('totalBooks').textContent = totalBooks.textContent;
+                if (booksLeft) document.getElementById('booksLeft').textContent = booksLeft.textContent;
+                
+                // Update URL
+                history.pushState(null, '', `?${params.toString()}`);
+            })
+            .catch(error => {
+                console.error('Error loading books:', error);
+                tableContainer.innerHTML = '<div class="card"><div class="card-body text-center py-5"><i class="fas fa-exclamation-triangle fa-3x text-danger"></i><p class="mt-3 text-danger">Error loading data</p></div></div>';
+            });
+    }
+    
+    // Listen for real-time check additions via SocketIO
+    socket.on('inventory_check_added', function(data) {
+        console.log('[Stock Management] New check detected, refreshing...');
+        // Reload the current view
+        loadBooks();
+        
+        // Update the left to check count immediately
+        const currentLeft = parseInt(document.getElementById('booksLeft').textContent);
+        if (currentLeft > 0) {
+            document.getElementById('booksLeft').textContent = currentLeft - 1;
+        }
+        
+        // Update books checked count
+        const currentChecked = parseInt(document.getElementById('booksChecked').textContent);
+        document.getElementById('booksChecked').textContent = currentChecked + 1;
+        
+        // If modal is open, refresh it
+        const modal = document.getElementById('leftToCheckModal');
+        if (modal && modal.classList.contains('show')) {
+            showLeftToCheckModal();
+        }
+    });
+    
+    // Listen for settings updates
+    socket.on('inventory_settings_updated', function(data) {
+        console.log('[Stock Management] Settings updated:', data);
+        // Update semester/school year filters if they match current settings
+        if (semesterFilter && !semesterFilter.value) {
+            semesterFilter.value = data.semester;
+        }
+        if (schoolYearFilter && !schoolYearFilter.value) {
+            schoolYearFilter.value = data.school_year;
+        }
+    });
+});
+
+// Show Left to Check Modal
+function showLeftToCheckModal() {
+    const modal = new bootstrap.Modal(document.getElementById('leftToCheckModal'));
+    modal.show();
+    
+    // Fetch unchecked books
+    const semester = document.getElementById('semesterFilter').value;
+    const schoolYear = document.getElementById('schoolYearFilter').value;
+    
+    fetch(`{{ url_for('inventory.get_unchecked_books') }}?semester=${semester}&school_year=${schoolYear}`)
+        .then(response => response.json())
+        .then(data => {
+            const content = document.getElementById('leftToCheckContent');
+            
+            if (data.books && data.books.length > 0) {
+                let html = '<div class="list-group">';
+                data.books.forEach(book => {
+                    html += `
+                        <div class="list-group-item" style="border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 12px; padding: 16px; transition: all 0.2s;"
+                             onmouseover="this.style.background='#fffbeb'; this.style.borderColor='#fbbf24'"
+                             onmouseout="this.style.background='white'; this.style.borderColor='#e5e7eb'">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 700; color: #1e293b; font-size: 15px; margin-bottom: 6px;">${book.title}</div>
+                                    <div style="font-size: 13px; color: #64748b; margin-bottom: 8px;">
+                                        <i class="fas fa-user me-1" style="font-size: 11px;"></i>${book.author}
+                                    </div>
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <span style="background: #f1f5f9; color: #334155; font-size: 11px; padding: 4px 10px; border-radius: 6px; font-weight: 600; font-family: monospace;">
+                                            ${book.book_id}
+                                        </span>
+                                        <span style="background: #e0f2fe; color: #075985; font-size: 11px; padding: 4px 10px; border-radius: 6px; font-weight: 500;">
+                                            ${book.category || 'Uncategorized'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <a href="{{ url_for('inventory.inventory_check') }}?search=${book.book_id}" 
+                                   class="btn btn-sm btn-warning" 
+                                   style="padding: 8px 16px; font-size: 12px; font-weight: 600; border-radius: 8px; white-space: nowrap;">
+                                    <i class="fas fa-clipboard-check me-1"></i>Check Now
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                content.innerHTML = html;
+            } else {
+                content.innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                        <h5 style="color: #10b981; font-weight: 700;">All Books Checked!</h5>
+                        <p style="color: #64748b;">All books have been checked for ${semester}, ${schoolYear}</p>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching unchecked books:', error);
+            document.getElementById('leftToCheckContent').innerHTML = `
+                <div class="text-center py-5">
+                    <i class="fas fa-exclamation-triangle fa-3x text-danger"></i>
+                    <p class="mt-3 text-danger">Error loading books. Please try again.</p>
+                </div>
+            `;
+        });
+}
+</script>
+
+{% endblock %}
